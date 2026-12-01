@@ -19,11 +19,13 @@
 - [x] Create `docs/ROADMAP.md` checklist and commit log
 
 ### Milestone 2: PHP Application Foundation & Configuration
-- [ ] Add `composer.json` (autoloading / optional minimal tooling) and bootstrap entrypoint
-- [ ] Implement environment variable loader (`.env` parser)
-- [ ] Create centralized application, database, auth, and upload config files in `config/`
-- [ ] Add Apache `.htaccess` and `public/index.php` front controller skeleton
-- [ ] Add structured file logging utility
+- [x] Add `composer.json` (PSR-4 autoloading + `vlucas/phpdotenv`) and bootstrap entrypoint (`src/Application.php`)
+- [x] Implement environment variable loader and validator (`src/Utils/Env.php`)
+- [x] Create centralized application, database, auth, upload, and CORS config (`config/app.php`, `src/Utils/Config.php`)
+- [x] Add Apache `.htaccess` and `public/index.php` front controller
+- [x] Add structured file logging utility (`src/Utils/Logger.php`)
+- [x] Implement basic request wrapper, centralized JSON response, `HttpException`, error handler, and `/api/v1/health` endpoint
+- [x] Add Milestone 2 foundation tests and verify health endpoint locally
 
 ### Milestone 3: Database Schema & Connection
 - [ ] Implement PDO database connection manager and transaction helper
@@ -34,11 +36,11 @@
 - [ ] Add database schema runner / seed script for initial Admin and sample users
 
 ### Milestone 4: API Routing & Response Conventions
-- [ ] Implement centralized JSON API response and error handler
-- [ ] Implement custom exception classes (validation, auth, forbidden, not found, conflict)
-- [ ] Implement HTTP request wrapper (JSON body, query params, multipart files, headers)
-- [ ] Implement modular router (`routes/api.php`) with middleware support and health-check endpoint
-- [ ] Implement CORS middleware and centralized input/file validation helpers
+- [x] Implement centralized JSON API response and error handler (established in M2)
+- [ ] Implement specific domain exception classes / extended validation & conflict error helpers
+- [x] Implement HTTP request wrapper (JSON body, query params, multipart files, headers) (established in M2)
+- [ ] Implement modular router (`routes/api.php`) with middleware pipeline support
+- [ ] Extract dedicated CORS middleware and implement centralized input/file validation helpers
 
 ### Milestone 5: Authentication & Authorization
 - [ ] Implement token generation/verification utility and `auth_tokens` / session handling
@@ -106,8 +108,15 @@
 
 ## Commit Log
 
-| # | Milestone | Commit Message | Notes |
-|---|-----------|----------------|-------|
-| 1 | M1 | `chore: initialize API repository structure and config templates` | `.gitignore`, `.env.example`, modular directory `.gitkeep` files |
-| 2 | M1 | `docs: add existing system architecture, ERD, and wireframe diagrams` | Pre-existing PlantUML diagrams and `erd.md` under `docs/` |
-| 3 | M1 | `docs: add README with XAMPP setup and development roadmap` | `README.md` and `docs/ROADMAP.md` |
+| # | Milestone | Hash | Commit Message | Notes |
+|---|-----------|------|----------------|-------|
+| 1 | M1 | `8b1d2f7` | `chore: initialize API repository structure and config templates` | `.gitignore`, `.env.example`, modular directory `.gitkeep` files |
+| 2 | M1 | `0aefb3f` | `docs: add existing system architecture, ERD, and wireframe diagrams` | Pre-existing PlantUML diagrams and `erd.md` under `docs/` |
+| 3 | M1 | `3023466` | `docs: add README with XAMPP setup and development roadmap` | `README.md` and `docs/ROADMAP.md` |
+| 4 | M2 | `3425762` | `chore: clarify gitignore for .env.example and align VirtualHost URL config` | Added `!.env.example`, set `http://campusfix-api.local` and `/api/v1` |
+| 5 | M2 | `a02c554` | `chore: configure Composer PSR-4 autoloading and install phpdotenv` | `composer.json` and `composer.lock` with `vlucas/phpdotenv` |
+| 6 | M2 | `36208a8` | `feat: add environment loader, validator, and centralized app configuration` | `Env`, `Config`, and `config/app.php` |
+| 7 | M2 | `67abc8e` | `feat: add centralized request, JSON response, logger, and error handlers` | `Request`, `Response`, `HttpException`, `Logger`, `ErrorHandler` |
+| 8 | M2 | `87860b6` | `feat: add public entry point, Apache rewrite rules, and health endpoint` | `public/.htaccess`, `public/index.php`, `Application`, `HealthController` |
+| 9 | M2 | `a7caf03` | `fix: quote APP_NAME value in .env.example for phpdotenv parser compatibility` | Quoted `APP_NAME="CampusFix API"` |
+| 10 | M2 | `843940d` | `test: add Milestone 2 foundation and health endpoint verification tests` | `tests/Milestone2FoundationTest.php` (33/33 assertions passing) |
