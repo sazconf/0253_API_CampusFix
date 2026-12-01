@@ -1,0 +1,28 @@
+# Environment configuration
+.env
+.env.local
+.env.*.local
+
+# Composer dependencies
+vendor/
+composer.phar
+
+# Application logs & uploaded files (preserve directory placeholders)
+storage/logs/*
+!storage/logs/.gitkeep
+storage/uploads/complaints/*
+!storage/uploads/complaints/.gitkeep
+storage/uploads/completions/*
+!storage/uploads/completions/.gitkeep
+*.log
+
+# Testing & caches
+.phpunit.result.cache
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
