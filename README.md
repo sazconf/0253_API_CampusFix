@@ -74,14 +74,15 @@ API_CampusFix/
 ### Prerequisites
 - [XAMPP](https://www.apachefriends.org/) with Apache, MySQL, and PHP (verified with XAMPP PHP 8.5.13 at `C:\xampp\php\php.exe`)
 - [Git](https://git-scm.com/)
-- [Composer](https://getcomposer.org/) (optional for dependency installation if/when `composer.json` is added)
+- [Composer](https://getcomposer.org/) (used for PSR-4 autoloading and `vlucas/phpdotenv`)
 
-> **Note for Windows CLI users:** If `php` is not in your global `PATH`, invoke XAMPP's PHP binary directly via `C:\xampp\php\php.exe` (or add `C:\xampp\php` to your system `PATH`).
+> **Note for Windows CLI users:** Invoke XAMPP's PHP binary directly via `C:\xampp\php\php.exe` (or add `C:\xampp\php` to your system `PATH`). If Composer is not installed globally, run `C:\xampp\php\php.exe composer.phar <command>`.
 
-### 1. Clone the Repository
-```bash
+### 1. Clone the Repository & Install Dependencies
+```powershell
 git clone https://github.com/sazconf/0253_API_CampusFix.git
 cd 0253_API_CampusFix
+C:\xampp\php\php.exe composer.phar install
 ```
 
 ### 2. Configure Environment Variables
@@ -99,8 +100,8 @@ Update `.env` with a strong random `AUTH_TOKEN_SECRET` and your local MySQL cred
    CREATE DATABASE campusfix_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 
-### 4. Configure Apache (Point Document Root to `public/`)
-Configure either a VirtualHost or an Alias in XAMPP (`C:\xampp\apache\conf\extra\httpd-vhosts.conf`):
+### 4. Configure Apache VirtualHost & Hosts Entry
+1. Add a VirtualHost in XAMPP (`C:\xampp\apache\conf\extra\httpd-vhosts.conf`):
 
 ```apache
 <VirtualHost *:80>
@@ -115,9 +116,15 @@ Configure either a VirtualHost or an Alias in XAMPP (`C:\xampp\apache\conf\extra
 </VirtualHost>
 ```
 
-*(Alternatively, create an `Alias /campusfix-api "C:/Playground/PAMfinal/API_CampusFix/public"` in Apache's `httpd.conf` so the API is reachable at `http://localhost/campusfix-api`.)*
+2. Add the local hostname mapping to `C:\Windows\System32\drivers\etc\hosts` (as Administrator):
 
-Restart Apache after updating configuration.
+```text
+127.0.0.1 campusfix-api.local
+```
+
+3. Restart Apache from the XAMPP Control Panel.
+4. The API base URL will be:
+   - `http://campusfix-api.local/api/v1` (e.g., health check: `GET http://campusfix-api.local/api/v1/health`)
 
 ---
 
