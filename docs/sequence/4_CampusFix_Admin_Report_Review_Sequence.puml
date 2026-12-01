@@ -1,0 +1,105 @@
+
+@startuml CampusFix_Admin_Report_Review_Sequence
+
+title CampusFix - Admin Report Review and Status Change
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+
+actor Administrator as Admin
+boundary "Admin Complaint Screen\n(Jetpack Compose)" as UI
+control "ComplaintViewModel" as VM
+control "ComplaintRepository" as Repo
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+database "MySQL Database" as DB
+control "Notification Service" as Notification
+
+Admin -> UI : Open completion report
+UI -> VM : loadCompletionReport(complaintId)
+VM -> Repo : getCompletionReport(complaintId)
+Repo -> Network : GET completion report
+Network -> API : Authenticated API request
+
+API -> API : Authenticate Admin
+API -> API : Verify Admin role
+API -> DB : Retrieve complaint and report
+DB --> API : Report, photo path and complaint status
+
+API --> Network : Report details
+Network --> Repo : Report response
+Repo --> VM : Report data
+VM --> UI : Display completion evidence
+
+Admin -> UI : Review photo and remark
+Admin -> UI : Select final status
+
+alt Mark as Completed
+    UI -> VM : changeStatus(COMPLETED)
+    VM -> Repo : updateComplaintStatus()
+    Repo -> Network : PATCH status request
+    Network -> API : Authenticated API request
+
+    API -> API : Verify Admin authorization
+    API -> DB : Verify current status and report
+    DB --> API : Validation result
+
+    API -> DB : Update status to COMPLETED
+    API -> DB : Insert status history
+    DB --> API : Changes saved
+
+    API -> Notification : Notify Reporter
+    Notification -> DB : Insert notification
+    DB --> Notification : Notification saved
+    Notification --> API : Notification result
+
+    API --> Network : Status updated
+    Network --> Repo : Success response
+    Repo --> VM : Update confirmed
+    VM --> UI : Refresh complaint
+    UI --> Admin : Show Completed status
+
+else Close complaint
+    Admin -> UI : Enter closure remark
+    UI -> VM : changeStatus(CLOSED, remark)
+    VM -> VM : Validate non-empty remark
+
+    alt Remark is empty
+        VM --> UI : Validation error
+        UI --> Admin : Request closure remark
+
+    else Remark is valid
+        VM -> Repo : updateComplaintStatus()
+        Repo -> Network : PATCH status request
+        Network -> API : Authenticated API request
+
+        API -> API : Verify Admin authorization
+        API -> DB : Verify current status
+        DB --> API : Validation result
+
+        API -> DB : Update status to CLOSED
+        API -> DB : Save closure remark
+        API -> DB : Insert status history
+        DB --> API : Changes saved
+
+        API -> Notification : Notify Reporter
+        Notification -> DB : Insert notification
+        DB --> Notification : Notification saved
+        Notification --> API : Notification result
+
+        API --> Network : Status updated
+        Network --> Repo : Success response
+        Repo --> VM : Update confirmed
+        VM --> UI : Refresh complaint
+        UI --> Admin : Show Closed status
+    end
+end
+
+note over Admin, DB
+  Completed and Closed are final statuses.
+  Reopening is not supported in v1.0.
+end note
+
+@enduml

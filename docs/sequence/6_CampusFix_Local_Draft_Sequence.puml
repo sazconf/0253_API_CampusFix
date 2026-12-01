@@ -1,0 +1,130 @@
+
+@startuml CampusFix_Local_Draft_Sequence
+
+title CampusFix - Local Complaint Draft Management Sequence
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+
+actor Reporter
+boundary "Draft Management Screen\n(Jetpack Compose)" as UI
+control "DraftViewModel" as VM
+control "DraftRepository" as Repo
+database "SQLite Database" as DB
+collections "Android App-Private Storage" as Storage
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+
+== Create Draft ==
+
+Reporter -> UI : Enter complaint details
+Reporter -> UI : Save as draft
+UI -> VM : saveDraft(draftData)
+VM -> VM : Validate draft fields
+VM -> Repo : saveDraft(draftData)
+
+opt Photo attached
+    Repo -> Storage : Copy photo to app-private storage
+    Storage --> Repo : Return local photo URI
+end
+
+Repo -> DB : INSERT draft
+DB --> Repo : Draft saved
+Repo --> VM : Save confirmation
+VM --> UI : Display saved draft
+UI --> Reporter : Draft saved successfully
+
+== View and Search Drafts ==
+
+Reporter -> UI : Open drafts
+UI -> VM : loadDrafts()
+VM -> Repo : getAllDrafts()
+Repo -> DB : SELECT drafts
+DB --> Repo : Draft records
+Repo --> VM : Draft list
+VM --> UI : Display drafts
+
+Reporter -> UI : Search drafts
+UI -> VM : searchDrafts(keyword)
+VM -> Repo : searchDrafts(keyword)
+Repo -> DB : Search title, description, location
+DB --> Repo : Matching drafts
+Repo --> VM : Search results
+VM --> UI : Display results
+
+== Update Draft ==
+
+Reporter -> UI : Edit draft
+UI -> VM : updateDraft(draftId, data)
+VM -> Repo : updateDraft(data)
+Repo -> DB : UPDATE draft
+DB --> Repo : Update confirmation
+Repo --> VM : Update result
+VM --> UI : Refresh draft
+UI --> Reporter : Draft updated
+
+== Delete Draft ==
+
+Reporter -> UI : Delete draft
+UI -> VM : deleteDraft(draftId)
+VM -> Repo : deleteDraft(draftId)
+Repo -> DB : DELETE draft
+DB --> Repo : Delete confirmation
+
+opt Draft has stored photo
+    Repo -> Storage : Delete associated photo
+    Storage --> Repo : Photo deletion result
+end
+
+Repo --> VM : Delete result
+VM --> UI : Refresh draft list
+UI --> Reporter : Draft deleted
+
+== Submit Saved Draft ==
+
+Reporter -> UI : Select draft and submit
+UI -> VM : submitDraft(draftId)
+VM -> Repo : getDraft(draftId)
+Repo -> DB : SELECT draft
+DB --> Repo : Draft data
+
+Repo -> Network : POST complaint with optional photo
+Network -> API : Authenticated submission request
+
+API -> API : Authenticate and validate Reporter
+API -> API : Validate complaint data
+
+alt API submission successful
+    API -> API : Save complaint and optional photo
+    API --> Network : Successful response
+    Network --> Repo : Submission confirmed
+
+    Repo -> DB : DELETE submitted draft
+    DB --> Repo : Draft deleted
+
+    opt Draft has stored photo
+        Repo -> Storage : Delete local draft photo
+        Storage --> Repo : Photo deletion result
+    end
+
+    Repo --> VM : Submission successful
+    VM --> UI : Show success
+    UI --> Reporter : Complaint submitted
+
+else Network or API failure
+    API --> Network : Error response or connection failure
+    Network --> Repo : Submission failed
+
+    note right of Repo
+      Preserve the local draft
+      and its photo.
+    end note
+
+    Repo --> VM : Submission failure
+    VM --> UI : Show error
+    UI --> Reporter : Draft remains available
+end
+
+@enduml

@@ -1,0 +1,56 @@
+@startsalt
+' Screen 1: Login
+{
+  <b>CampusFix</b>
+  ==
+  <b>LOGIN</b>
+  Welcome Back!
+  Sign in to your account.
+
+  Email Address
+  "                            "
+
+  Password
+  "                            "
+
+  [ ] Remember me
+
+  [          LOGIN          ]
+
+  Don't have an account?
+  [       REGISTER HERE       ]
+  ==
+  CampusFix - UMY Campus Facility System
+}
+@endsalt
+
+@startsalt
+' Screen 2: Register Account
+{
+  <b>CampusFix</b>
+  ==
+  <b>REPORTER REGISTRATION</b>
+  Create your account.
+
+  Full Name
+  "                            "
+
+  Email Address
+  "                            "
+
+  Password
+  "                            "
+
+  Confirm Password
+  "                            "
+
+  [ ] I agree to the terms and conditions
+
+  [       CREATE ACCOUNT       ]
+
+  Already have an account?
+  [          LOGIN             ]
+  ==
+  Only Reporter accounts can register publicly.
+}
+@endsalt

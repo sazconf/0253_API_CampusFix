@@ -1,0 +1,259 @@
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>ADMIN DASHBOARD</b>
+
+  Welcome, Administrator!
+
+  +----------------------+----------------------+
+  | Total Complaints     | Under Review         |
+  |         45           |          12          |
+  +----------------------+----------------------+
+  | In Progress          | Completed            |
+  |         18           |          10          |
+  +----------------------+----------------------+
+  | Closed               | Total Users          |
+  |          5           |          32          |
+  +----------------------+----------------------+
+
+  <b>Quick Actions</b>
+  [       MANAGE COMPLAINTS       ]
+  [        MANAGE USERS           ]
+
+  <b>Recent Complaints</b>
+  +--------------------------------------+
+  | Broken Classroom Light               |
+  | Status: Under Review                 |
+  +--------------------------------------+
+  | Water Leakage                        |
+  | Status: Assigned - In Progress       |
+  +--------------------------------------+
+
+  ==
+  [Dashboard] [Complaints] [Users] [Notifications]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>COMPLAINT MANAGEMENT</b>
+
+  [ Search complaints...           ]
+
+  Filter by Status
+  [ All Statuses              v ]
+
+  [ + CREATE COMPLAINT ]
+
+  +--------------------------------------+
+  | Broken Classroom Light               |
+  | Reporter: Ahmad                      |
+  | Status: Under Review                 |
+  | [VIEW] [EDIT] [DELETE]               |
+  +--------------------------------------+
+  | Water Leakage                        |
+  | Reporter: Siti                       |
+  | Status: In Progress                  |
+  | [VIEW] [EDIT] [DELETE]               |
+  +--------------------------------------+
+  | Damaged Classroom Chair              |
+  | Reporter: Admin-created              |
+  | Status: Closed                       |
+  | [VIEW] [EDIT] [DELETE]               |
+  +--------------------------------------+
+
+  ==
+  [Dashboard] [Complaints] [Users] [Notifications]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>COMPLAINT DETAILS</b>
+
+  Complaint: Broken Classroom Light
+
+  Reporter: Ahmad
+  Location: Building A - Room 101
+
+  Description
+  Classroom light is not functioning.
+
+  Reporter Photo
+  [ PHOTO PREVIEW ]
+
+  Current Status
+  [ ASSIGNED - IN PROGRESS ]
+
+  Current Technician
+  Muhammad Ali
+
+  <b>Completion Report</b>
+  [ VIEW REPORT ]
+
+  ==
+  [ EDIT COMPLAINT ]
+  [ ASSIGN / REASSIGN TECHNICIAN ]
+  [ UPDATE STATUS ]
+  [ DELETE COMPLAINT ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>ASSIGN TECHNICIAN</b>
+
+  Complaint
+  Broken Classroom Light
+
+  Current Technician
+  Muhammad Ali
+
+  Select Active Technician
+  [ Select Technician           v ]
+
+  Available Technicians
+  +--------------------------------------+
+  | Muhammad Ali                         |
+  | Status: Active                       |
+  +--------------------------------------+
+  | Ahmad Fauzi                          |
+  | Status: Active                       |
+  +--------------------------------------+
+  | Rahmat Hidayat                       |
+  | Status: Active                       |
+  +--------------------------------------+
+
+  ==
+  [       CONFIRM ASSIGNMENT       ]
+  [              CANCEL            ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>REVIEW COMPLETION REPORT</b>
+
+  Complaint
+  Broken Classroom Light
+
+  Technician
+  Muhammad Ali
+
+  Submitted Photo
+  [ COMPLETION PHOTO PREVIEW ]
+
+  Technician Remark
+  Replaced the damaged light fixture.
+  Tested the new light successfully.
+
+  Submitted At
+  01 Dec 2026
+
+  Current Complaint Status
+  [ ASSIGNED - IN PROGRESS ]
+
+  ==
+  [ MARK AS COMPLETED ]
+  [ CLOSE COMPLAINT ]
+  [             BACK            ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>UPDATE COMPLAINT STATUS</b>
+
+  Complaint
+  Broken Classroom Light
+
+  Current Status
+  Assigned - In Progress
+
+  Select New Status
+  ( ) Completed
+  ( ) Closed
+
+  <b>Admin Closure Remark</b>
+  {+
+    |
+    |
+    |
+  }
+
+  Note:
+  A remark is mandatory when closing.
+  Completed and Closed are final statuses.
+
+  ==
+  [       CONFIRM STATUS CHANGE       ]
+  [               CANCEL             ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>USER MANAGEMENT</b>
+
+  [ Search users...                  ]
+
+  Filter by Role
+  [ All Roles                  v ]
+
+  [ + CREATE USER ]
+
+  +--------------------------------------+
+  | Ahmad                                |
+  | Reporter | Active                    |
+  | [EDIT] [DISABLE] [DELETE]            |
+  +--------------------------------------+
+  | Muhammad Ali                         |
+  | Technician | Active                  |
+  | [EDIT] [DISABLE] [DELETE]            |
+  +--------------------------------------+
+  | Siti                                 |
+  | Reporter | Inactive                  |
+  | [EDIT] [ACTIVATE] [DELETE]           |
+  +--------------------------------------+
+
+  ==
+  [Dashboard] [Complaints] [Users] [Notifications]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>NOTIFICATIONS</b>
+
+  +--------------------------------------+
+  | New Complaint Submitted              |
+  | A new complaint requires review.     |
+  | 01 Dec 2026                          |
+  | [ MARK AS READ ]                     |
+  +--------------------------------------+
+  | Completion Report Submitted          |
+  | Technician submitted maintenance     |
+  | evidence for review.                 |
+  | [ MARK AS READ ]                     |
+  +--------------------------------------+
+
+  ==
+  [Dashboard] [Complaints] [Users] [Notifications]
+}
+@endsalt

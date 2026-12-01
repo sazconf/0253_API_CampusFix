@@ -1,0 +1,183 @@
+
+@startsalt
+{
+  <b>CampusFix - Reporter</b>
+  ==
+  <b>REPORTER DASHBOARD</b>
+
+  Welcome, Reporter!
+
+  +----------------------+----------------------+
+  | Total Complaints     | Under Review         |
+  |         12           |          4           |
+  +----------------------+----------------------+
+  | In Progress          | Completed            |
+  |          3           |          5           |
+  +----------------------+----------------------+
+
+  <b>Quick Actions</b>
+  [       + SUBMIT COMPLAINT       ]
+  [          MY COMPLAINTS         ]
+  [             MY DRAFTS          ]
+
+  <b>Recent Complaints</b>
+  +--------------------------------------+
+  | Broken Classroom Light               |
+  | Location: Building A - Room 101      |
+  | Status: Under Review                 |
+  +--------------------------------------+
+  | Water Leakage                        |
+  | Location: Building B - Floor 2       |
+  | Status: Assigned - In Progress       |
+  +--------------------------------------+
+
+  ==
+  [Home] [Complaints] [Drafts] [Notifications]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix</b>
+  ==
+  <b>SUBMIT COMPLAINT</b>
+
+  Complaint Title
+  "                            "
+
+  Description
+  {+
+    |
+    |
+    |
+  }
+
+  Location (Enter Manually)
+  "                            "
+
+  <b>Attach Photo (Optional)</b>
+  [ SELECT PHOTO ]
+  No photo selected
+
+  ==
+  [ SAVE AS DRAFT ]
+  [ SUBMIT COMPLAINT ]
+  [          CANCEL          ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix</b>
+  ==
+  <b>MY DRAFTS</b>
+
+  [ Search drafts...              ]
+
+  [+ CREATE NEW DRAFT]
+
+  <b>Saved Drafts</b>
+
+  +--------------------------------------+
+  | Broken Classroom Light               |
+  | Building A - Room 101                |
+  | Last edited: 01 Dec 2026             |
+  | [EDIT] [DELETE] [SUBMIT]             |
+  +--------------------------------------+
+  | Damaged Classroom Chair              |
+  | Building C - Room 201                |
+  | Last edited: 30 Nov 2026             |
+  | [EDIT] [DELETE] [SUBMIT]             |
+  +--------------------------------------+
+
+  ==
+  [Home] [Complaints] [Drafts] [Notifications]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix</b>
+  ==
+  <b>MY COMPLAINTS</b>
+
+  [ Search complaints...           ]
+
+  Filter by Status
+  [ All Statuses              v ]
+
+  +--------------------------------------+
+  | Broken Classroom Light               |
+  | Building A - Room 101                |
+  | Under Review                         |
+  | [ VIEW DETAILS ]                      |
+  +--------------------------------------+
+  | Water Leakage                        |
+  | Building B - Floor 2                 |
+  | Assigned - In Progress               |
+  | [ VIEW DETAILS ]                      |
+  +--------------------------------------+
+  | Broken Door Handle                   |
+  | Building C - Room 101                |
+  | Completed                            |
+  | [ VIEW DETAILS ]                      |
+  +--------------------------------------+
+
+  ==
+  [Home] [Complaints] [Drafts] [Notifications]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix</b>
+  ==
+  <b>COMPLAINT DETAILS</b>
+
+  Complaint: Broken Classroom Light
+
+  Status
+  [ UNDER REVIEW ]
+
+  Description
+  The classroom light is not working.
+
+  Location
+  Building A - Room 101
+
+  Reporter Photo
+  [ PHOTO PREVIEW ]
+
+  Assigned Technician
+  Not assigned yet
+
+  <b>Completion Report</b>
+  Not available yet
+
+  ==
+  [          BACK TO COMPLAINTS          ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix</b>
+  ==
+  <b>NOTIFICATIONS</b>
+
+  +--------------------------------------+
+  | Complaint Status Updated             |
+  | Your complaint is now In Progress.   |
+  | 01 Dec 2026                          |
+  | [ MARK AS READ ]                     |
+  +--------------------------------------+
+  | Complaint Completed                 |
+  | Your maintenance request is done.    |
+  | 30 Nov 2026                          |
+  | [ MARK AS READ ]                     |
+  +--------------------------------------+
+
+  ==
+  [Home] [Complaints] [Drafts] [Notifications]
+}
+@endsalt

@@ -1,0 +1,119 @@
+
+@startuml CampusFix_Authentication_Sequence
+
+title CampusFix - Registration and Authentication Sequence
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+
+actor User
+boundary "Authentication Screen\n(Jetpack Compose)" as UI
+control "AuthViewModel" as VM
+control "AuthRepository" as Repo
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+database "MySQL Database" as DB
+collections "Secure Token Storage" as TokenStorage
+
+== Reporter Registration ==
+
+User -> UI : Open registration screen
+User -> UI : Enter name, email and password
+User -> UI : Submit registration
+
+UI -> VM : register(registrationData)
+VM -> VM : Validate registration fields
+VM -> Repo : register(registrationData)
+Repo -> Network : POST registration request
+Network -> API : Registration request
+
+API -> API : Validate registration data
+API -> DB : Check whether email exists
+DB --> API : Email lookup result
+
+alt Email already registered
+    API --> Network : Email conflict response
+    Network --> Repo : Registration error
+    Repo --> VM : Registration failed
+    VM --> UI : Display error
+    UI --> User : Show email already registered
+
+else Registration data valid
+    API -> API : Hash password
+    API -> DB : Create Reporter account
+    DB --> API : Account created
+    API --> Network : Registration success
+    Network --> Repo : Success response
+    Repo --> VM : Registration confirmed
+    VM --> UI : Display success
+    UI --> User : Registration successful
+end
+
+== User Login ==
+
+User -> UI : Enter email and password
+User -> UI : Submit login
+
+UI -> VM : login(credentials)
+VM -> VM : Validate required fields
+VM -> Repo : login(credentials)
+Repo -> Network : POST login request
+Network -> API : Authentication request
+
+API -> DB : Find account by email
+DB --> API : User account
+
+alt Account not found
+    API --> Network : Invalid credentials
+    Network --> Repo : Login failed
+    Repo --> VM : Authentication error
+    VM --> UI : Display error
+    UI --> User : Show login failure
+
+else Account found
+    API -> API : Verify password hash
+
+    alt Password incorrect
+        API --> Network : Invalid credentials
+        Network --> Repo : Login failed
+        Repo --> VM : Authentication error
+        VM --> UI : Display error
+        UI --> User : Show login failure
+
+    else Password correct
+        API -> API : Check account active status
+
+        alt Account disabled or deleted
+            API --> Network : Account unavailable
+            Network --> Repo : Login rejected
+            Repo --> VM : Authentication error
+            VM --> UI : Display account unavailable
+            UI --> User : Show account unavailable
+
+        else Account active
+            API -> API : Generate authentication token
+            API --> Network : Login success\n(token and user role)
+            Network --> Repo : Authentication response
+            Repo -> TokenStorage : Store token securely
+            TokenStorage --> Repo : Token stored
+            Repo --> VM : Login confirmed
+            VM --> UI : Navigate by user role
+            UI --> User : Display role-specific dashboard
+        end
+    end
+end
+
+note over API, DB
+  Only public registration creates Reporter accounts.
+  Admin and Technician accounts are created
+  through Admin user management.
+end note
+
+note over Repo, TokenStorage
+  Exact token type, expiration,
+  refresh and storage policy are TBD.
+end note
+
+@enduml

@@ -1,0 +1,89 @@
+
+@startuml CampusFix_Architecture
+
+title CampusFix - System Architecture Diagram
+
+left to right direction
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam package {
+    BorderColor #555555
+}
+
+actor "Reporter" as Reporter
+actor "Administrator" as Admin
+actor "Technician" as Technician
+
+package "Android Application" {
+
+    package "Presentation Layer" {
+        component "Jetpack Compose UI" as UI
+        component "ViewModel" as VM
+    }
+
+    package "Data Layer" {
+        component "Repository Pattern" as Repo
+        component "Retrofit + OkHttp" as Network
+        database "SQLite Database\n(Local Drafts)" as SQLite
+    }
+
+    package "Android Device Storage" {
+        component "App-Private File Storage\n(Draft Photos)" as LocalFiles
+    }
+
+    UI --> VM
+    VM --> Repo
+    Repo --> Network
+    Repo --> SQLite
+    Repo --> LocalFiles
+}
+
+package "Backend Server (XAMPP)" {
+
+    component "Apache Web Server" as Apache
+    component "PHP REST API" as API
+
+    database "MySQL Database" as MySQL
+    folder "Server Image Storage" as ImageStorage
+
+    Apache --> API
+    API --> MySQL
+    API --> ImageStorage
+}
+
+Reporter --> UI
+Admin --> UI
+Technician --> UI
+
+Network <--> Apache : HTTPS / HTTP\nJSON + Multipart
+
+note right of SQLite
+  Stores unsubmitted
+  complaint drafts locally.
+end note
+
+note right of MySQL
+  Stores server-side data:
+  - Users
+  - Complaints
+  - Assignments
+  - Completion Reports
+  - Notifications
+  - Status History
+end note
+
+note bottom of API
+  Handles:
+  - Authentication
+  - Role-based authorization
+  - Validation
+  - Business logic
+  - Database operations
+  - Image handling
+end note
+
+@enduml

@@ -1,0 +1,91 @@
+
+@startuml CampusFix_UseCase
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle stickman
+skinparam ranksep 250
+
+actor Reporter
+actor Administrator as Admin
+actor Technician
+
+rectangle "CampusFix System" {
+
+    package "Authentication" {
+        usecase "Register Account" as UC_Register
+        usecase "Login" as UC_Login
+        usecase "Logout" as UC_Logout
+    }
+
+    package "Reporter Functions" {
+        usecase "View Dashboard" as UC_R_Dashboard
+        usecase "Manage Local Drafts" as UC_Drafts
+        usecase "Submit Complaint" as UC_Submit
+        usecase "View Own Complaints" as UC_Own
+        usecase "View Complaint Status" as UC_Status
+        usecase "View Assigned Technician" as UC_Technician
+        usecase "View Completion Report" as UC_Report
+    }
+
+    package "Administrator Functions" {
+        usecase "View Dashboard" as UC_A_Dashboard
+        usecase "View All Complaints" as UC_All
+        usecase "Manage Complaints" as UC_Manage
+        usecase "Manage User Accounts" as UC_Users
+        usecase "Assign / Reassign Technician" as UC_Assign
+        usecase "Review Completion Report" as UC_Review
+        usecase "Change Complaint Status" as UC_Change
+        usecase "Close Complaint with Remark" as UC_Close
+    }
+
+    package "Technician Functions" {
+        usecase "View Dashboard" as UC_T_Dashboard
+        usecase "View Assigned Tasks" as UC_Tasks
+        usecase "View Task Details" as UC_Details
+        usecase "Submit Completion Report" as UC_Complete
+    }
+
+    package "Notification Functions" {
+        usecase "View Notifications" as UC_Notifications
+        usecase "Mark Notifications as Read" as UC_Read
+    }
+}
+
+Reporter --> UC_Register
+Reporter --> UC_Login
+Reporter --> UC_Logout
+Reporter --> UC_R_Dashboard
+Reporter --> UC_Drafts
+Reporter --> UC_Submit
+Reporter --> UC_Own
+Reporter --> UC_Status
+Reporter --> UC_Technician
+Reporter --> UC_Report
+Reporter --> UC_Notifications
+Reporter --> UC_Read
+
+UC_Login <-- Admin
+UC_Logout <-- Admin
+UC_A_Dashboard <-- Admin
+UC_All <-- Admin
+UC_Manage <-- Admin
+UC_Users <-- Admin
+UC_Assign <-- Admin
+UC_Review <-- Admin
+UC_Change <-- Admin
+UC_Close <-- Admin
+UC_Notifications <-- Admin
+UC_Read <-- Admin
+
+Technician --> UC_Login
+Technician --> UC_Logout
+Technician --> UC_T_Dashboard
+Technician --> UC_Tasks
+Technician --> UC_Details
+Technician --> UC_Complete
+Technician --> UC_Notifications
+Technician --> UC_Read
+
+@enduml

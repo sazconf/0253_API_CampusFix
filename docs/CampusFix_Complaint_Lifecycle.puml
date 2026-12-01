@@ -1,0 +1,93 @@
+
+@startuml CampusFix_Complaint_Lifecycle
+
+title CampusFix - Complaint Lifecycle Activity Diagram
+
+skinparam shadowing false
+skinparam activity {
+    BackgroundColor White
+    BorderColor #555555
+    DiamondBackgroundColor #F2F2F2
+    DiamondBorderColor #555555
+    ArrowColor #555555
+    FontColor #222222
+}
+
+|Reporter|
+start
+:Enter complaint details;
+:Attach optional photo;
+:Submit complaint;
+
+|System|
+:Validate complaint data;
+
+if (Submission valid?) then (Yes)
+    :Save complaint;
+    :Set status to\n"Under Review";
+    :Notify Administrator;
+else (No)
+    :Return validation error;
+    |Reporter|
+    :Correct complaint details;
+    :Resubmit complaint;
+    |System|
+    :Validate complaint data;
+    :Save complaint;
+    :Set status to\n"Under Review";
+    :Notify Administrator;
+endif
+
+|Administrator|
+:Review complaint;
+
+if (Assign Technician?) then (Yes)
+    :Select active Technician;
+    :Assign Technician;
+
+    |System|
+    :Create assignment record;
+    :Set status to\n"Assigned - In Progress";
+    :Notify assigned Technician;
+
+    |Technician|
+    :View assigned task;
+    :Inspect facility;
+    :Perform physical maintenance;
+    :Prepare completion report;
+    :Attach mandatory photo;
+    :Enter mandatory remark;
+    :Submit completion report;
+
+    |System|
+    :Save completion report;
+    :Notify Administrator;
+
+    |Administrator|
+    :Review completion report;
+
+    if (Admin decision?) then (Completed)
+        :Approve completion;
+        |System|
+        :Set status to "Completed";
+        :Notify Reporter;
+        stop
+    else (Closed)
+        :Enter closure remark;
+        |System|
+        :Set status to "Closed";
+        :Save Admin closure remark;
+        :Notify Reporter;
+        stop
+    endif
+
+else (No - Close)
+    :Enter closure remark;
+    |System|
+    :Set status to "Closed";
+    :Save Admin closure remark;
+    :Notify Reporter;
+    stop
+endif
+
+@enduml

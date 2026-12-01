@@ -1,0 +1,76 @@
+
+@startuml CampusFix_Technician_Assignment_Sequence
+
+title CampusFix - Technician Assignment and Reassignment Sequence
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+
+actor Administrator as Admin
+boundary "Admin Complaint Screen" as UI
+control "ComplaintViewModel" as VM
+control "ComplaintRepository" as Repo
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+database "MySQL Database" as DB
+control "Notification Service" as Notification
+
+Admin -> UI : Open complaint
+UI -> VM : loadComplaint(complaintId)
+VM -> Repo : getComplaint(complaintId)
+Repo -> Network : GET complaint details
+Network -> API : Authenticated API request
+API -> DB : Retrieve complaint and assignment
+DB --> API : Complaint details
+API --> Network : Complaint response
+Network --> Repo : Complaint data
+Repo --> VM : Complaint data
+VM --> UI : Display complaint
+
+Admin -> UI : Select Technician
+UI -> VM : assignTechnician(complaintId, technicianId)
+VM -> Repo : assignTechnician()
+
+Repo -> Network : POST assignment request
+Network -> API : Authenticated API request
+
+API -> API : Authenticate Admin
+API -> API : Verify Admin role
+API -> DB : Validate complaint and Technician
+
+alt Invalid complaint or Technician
+    DB --> API : Validation failure
+    API --> Network : Error response
+    Network --> Repo : Assignment failed
+    Repo --> VM : Error
+    VM --> UI : Display error
+    UI --> Admin : Show failure message
+
+else Valid assignment
+
+    DB --> API : Valid records
+
+    alt Existing active assignment
+        API -> DB : End previous assignment
+        DB --> API : Previous assignment updated
+    end
+
+    API -> DB : Create new assignment record
+    API -> DB : Update complaint status\nif Under Review
+    DB --> API : Changes saved
+
+    API -> Notification : Notify newly assigned Technician
+    Notification -> DB : Insert notification
+    DB --> Notification : Notification saved
+    Notification --> API : Notification result
+
+    API --> Network : Assignment successful
+    Network --> Repo : Success response
+    Repo --> VM : Assignment confirmed
+    VM --> UI : Refresh complaint details
+    UI --> Admin : Show assignment success
+end
+
+@enduml

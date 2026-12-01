@@ -1,0 +1,182 @@
+
+@startuml CampusFix_Class_Diagram
+
+title CampusFix - Class Diagram
+
+left to right direction
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+' =========================
+' ENUMERATIONS
+' =========================
+
+enum UserRole {
+    ADMIN
+    REPORTER
+    TECHNICIAN
+}
+
+enum ComplaintStatus {
+    UNDER_REVIEW
+    ASSIGNED_IN_PROGRESS
+    COMPLETED
+    CLOSED
+}
+
+' =========================
+' USER MANAGEMENT
+' =========================
+
+package "User Management" {
+
+    class User {
+        +id: int
+        +name: string
+        +email: string
+        +passwordHash: string
+        +role: UserRole
+        +isActive: boolean
+        +deletedAt: datetime
+        +createdAt: datetime
+        +updatedAt: datetime
+    }
+}
+
+' =========================
+' COMPLAINT MANAGEMENT
+' =========================
+
+package "Complaint Management" {
+
+    class Complaint {
+        +id: int
+        +reporterId: int [nullable]
+        +createdByAdminId: int [nullable]
+        +title: string
+        +description: text
+        +location: string
+        +photoPath: string [nullable]
+        +status: ComplaintStatus
+        +adminClosureRemark: text [nullable]
+        +createdAt: datetime
+        +updatedAt: datetime
+    }
+
+    class Assignment {
+        +id: int
+        +complaintId: int
+        +technicianId: int
+        +assignedByAdminId: int
+        +assignedAt: datetime
+        +endedAt: datetime [nullable]
+        +isActive: boolean
+    }
+
+    class CompletionReport {
+        +id: int
+        +complaintId: int
+        +technicianId: int
+        +photoPath: string
+        +remark: text
+        +submittedAt: datetime
+    }
+
+    class ComplaintStatusHistory {
+        +id: int
+        +complaintId: int
+        +changedByUserId: int
+        +previousStatus: string
+        +newStatus: string
+        +remark: text [nullable]
+        +changedAt: datetime
+    }
+}
+
+' =========================
+' NOTIFICATION MANAGEMENT
+' =========================
+
+package "Notification Management" {
+
+    class Notification {
+        +id: int
+        +userId: int
+        +complaintId: int [nullable]
+        +title: string
+        +message: text
+        +isRead: boolean
+        +createdAt: datetime
+    }
+}
+
+' =========================
+' LOCAL ANDROID STORAGE
+' =========================
+
+package "Android Local Storage" {
+
+    class ComplaintDraft {
+        +id: int
+        +title: string
+        +description: text
+        +location: string
+        +photoUri: string [nullable]
+        +createdAt: datetime
+        +updatedAt: datetime
+    }
+}
+
+' =========================
+' RELATIONSHIPS
+' =========================
+
+User "0..1" <-- "0..*" Complaint : reporter
+User "0..1" <-- "0..*" Complaint : createdByAdmin
+
+Complaint "1" -- "0..*" Assignment : assignments
+
+User "1" <-- "0..*" Assignment : technician
+User "1" <-- "0..*" Assignment : assignedByAdmin
+
+Complaint "1" -- "0..*" CompletionReport : reports
+User "1" <-- "0..*" CompletionReport : submittedBy
+
+Complaint "1" -- "0..*" ComplaintStatusHistory : statusHistory
+User "1" <-- "0..*" ComplaintStatusHistory : changedBy
+
+User "1" -- "0..*" Notification : receives
+Complaint "0..1" <-- "0..*" Notification : relatedTo
+
+' =========================
+' ENUMERATION RELATIONSHIPS
+' =========================
+
+User ..> UserRole
+Complaint ..> ComplaintStatus
+
+note right of Assignment
+  Historical assignments are retained.
+  Only one assignment per complaint
+  may be active at a time.
+end note
+
+note right of CompletionReport
+  Photo and remark are mandatory.
+  Submitted by the assigned Technician.
+end note
+
+note bottom of ComplaintDraft
+  Stored locally in Android SQLite.
+  Separate from the remote MySQL database.
+end note
+
+note bottom of Complaint
+  Reporter is optional for
+  Admin-created complaints.
+end note
+
+@enduml

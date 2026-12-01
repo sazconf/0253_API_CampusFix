@@ -1,0 +1,178 @@
+
+@startsalt
+{
+  <b>CampusFix - Technician</b>
+  ==
+  <b>TECHNICIAN DASHBOARD</b>
+
+  Welcome, Technician!
+
+  +----------------------+----------------------+
+  | Assigned Tasks       | In Progress          |
+  |          8           |          5           |
+  +----------------------+----------------------+
+  | Reports Submitted    | Recent Tasks         |
+  |          3           |          4           |
+  +----------------------+----------------------+
+
+  <b>Quick Actions</b>
+  [       VIEW ASSIGNED TASKS       ]
+
+  <b>Recent Tasks</b>
+  +--------------------------------------+
+  | Broken Classroom Light               |
+  | Building A - Room 101                |
+  | Assigned - In Progress               |
+  | [ VIEW TASK ]                        |
+  +--------------------------------------+
+  | Water Leakage                        |
+  | Building B - Floor 2                 |
+  | Assigned - In Progress               |
+  | [ VIEW TASK ]                        |
+  +--------------------------------------+
+
+  ==
+  [Dashboard] [My Tasks] [Notifications]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Technician</b>
+  ==
+  <b>ASSIGNED TASKS</b>
+
+  [ Search tasks...                   ]
+
+  +--------------------------------------+
+  | Broken Classroom Light               |
+  | Building A - Room 101                |
+  | Assigned - In Progress               |
+  | [ VIEW DETAILS ]                     |
+  +--------------------------------------+
+  | Water Leakage                        |
+  | Building B - Floor 2                 |
+  | Assigned - In Progress               |
+  | [ VIEW DETAILS ]                     |
+  +--------------------------------------+
+  | Damaged Door Handle                  |
+  | Building C - Room 201                |
+  | Assigned - In Progress               |
+  | [ VIEW DETAILS ]                     |
+  +--------------------------------------+
+
+  ==
+  [Dashboard] [My Tasks] [Notifications]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Technician</b>
+  ==
+  <b>TASK DETAILS</b>
+
+  Complaint
+  Broken Classroom Light
+
+  Location
+  Building A - Room 101
+
+  Description
+  The classroom light is not working.
+
+  Original Reporter Photo
+  [ PHOTO PREVIEW ]
+
+  Assignment Information
+  Assigned by: Administrator
+  Assigned at: 01 Dec 2026
+
+  Current Status
+  [ ASSIGNED - IN PROGRESS ]
+
+  ==
+  [ SUBMIT COMPLETION REPORT ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Technician</b>
+  ==
+  <b>SUBMIT COMPLETION REPORT</b>
+
+  Complaint
+  Broken Classroom Light
+
+  <b>Completion Photo (Required)</b>
+  [ SELECT / TAKE PHOTO ]
+  No photo selected
+
+  <b>Completion Remark (Required)</b>
+  {+
+    |
+    |
+    |
+    |
+  }
+
+  Ensure that the photo shows the
+  completed maintenance work.
+
+  ==
+  [       SUBMIT REPORT       ]
+  [           CANCEL         ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Technician</b>
+  ==
+  <b>REPORT SUBMITTED</b>
+
+  Your completion report has been
+  successfully submitted.
+
+  Complaint
+  Broken Classroom Light
+
+  Report Status
+  [ SUBMITTED FOR ADMIN REVIEW ]
+
+  Your report is waiting for
+  Administrator review.
+
+  The complaint status remains:
+  Assigned - In Progress
+
+  ==
+  [        BACK TO TASKS        ]
+  [        VIEW DASHBOARD       ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Technician</b>
+  ==
+  <b>NOTIFICATIONS</b>
+
+  +--------------------------------------+
+  | New Task Assigned                    |
+  | A maintenance task has been assigned |
+  | to you.                              |
+  | 01 Dec 2026                          |
+  | [ MARK AS READ ]                     |
+  +--------------------------------------+
+  | Task Reassigned                      |
+  | A task has been reassigned to you.   |
+  | 30 Nov 2026                          |
+  | [ MARK AS READ ]                     |
+  +--------------------------------------+
+
+  ==
+  [Dashboard] [My Tasks] [Notifications]
+}
+@endsalt

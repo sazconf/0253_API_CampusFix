@@ -1,0 +1,67 @@
+
+@startuml CampusFix_Complaint_Submission_Sequence
+
+title CampusFix - Complaint Submission Sequence Diagram
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor Reporter
+
+boundary "Complaint Form\n(Jetpack Compose)" as UI
+control "ComplaintViewModel" as VM
+control "ComplaintRepository" as Repo
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+database "MySQL Database" as DB
+control "Notification Service" as Notification
+
+Reporter -> UI : Enter complaint details
+Reporter -> UI : Submit complaint
+
+UI -> VM : submitComplaint(formData)
+VM -> VM : Validate required fields
+
+alt Invalid complaint data
+    VM --> UI : Return validation errors
+    UI --> Reporter : Display validation messages
+
+else Valid complaint data
+    VM -> Repo : submitComplaint(formData)
+
+    Repo -> Network : Send authenticated API request
+    Network -> API : POST complaint\n(JSON + optional multipart photo)
+
+    API -> API : Authenticate user
+    API -> API : Verify Reporter role
+    API -> API : Validate complaint data
+
+    alt Authentication or validation fails
+        API --> Network : Error response
+        Network --> Repo : API error
+        Repo --> VM : Submission failure
+        VM --> UI : Display error
+        UI --> Reporter : Show failure message
+
+    else Submission successful
+        API -> DB : Insert complaint
+        DB --> API : Return complaint ID
+
+        API -> Notification : Notify Administrators
+        Notification -> DB : Insert Admin notifications
+        DB --> Notification : Notification saved
+        Notification --> API : Notification result
+
+        API --> Network : Success response\n(complaint ID and details)
+        Network --> Repo : Successful response
+        Repo --> VM : Submission confirmed
+
+        VM --> UI : Show success message
+        UI --> Reporter : Complaint submitted successfully
+    end
+end
+
+@enduml
