@@ -1,0 +1,74 @@
+
+@startuml CampusFix_Completion_Report_Sequence
+
+title CampusFix - Completion Report Submission
+
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor Technician
+boundary "Android App" as App
+control "CompletionReportController" as Controller
+control "Auth Middleware" as Auth
+database "MySQL Database" as DB
+collections "Server Image Storage" as Storage
+
+Technician -> App: Open assigned task
+App -> Controller: GET /complaints/{id}
+Controller -> Auth: Validate access token
+Auth --> Controller: Authenticated Technician
+
+Controller -> DB: Verify active assignment
+DB --> Controller: Assignment confirmed
+
+Controller -> DB: Retrieve complaint details
+DB --> Controller: Complaint information
+Controller --> App: Return task details
+App --> Technician: Display task details
+
+Technician -> App: Enter completion remark\nSelect mandatory completion photo
+Technician -> App: Submit completion report
+
+App -> App: Validate required fields
+
+alt Missing photo or remark
+    App --> Technician: Display validation error
+else Valid report data
+    App -> Controller: POST /complaints/{id}/completion-report\n(multipart: photo + remark)
+
+    Controller -> Auth: Validate access token
+    Auth --> Controller: Authenticated Technician
+
+    Controller -> DB: Verify complaint and active assignment
+    DB --> Controller: Assignment verified
+
+    Controller -> Storage: Save uploaded completion photo
+    Storage --> Controller: Return stored file path
+
+    Controller -> DB: Insert completion report\n(complaint_id, technician_id, photo_path, remark)
+
+    alt Database insertion successful
+        DB --> Controller: Report saved
+        Controller -> DB: Create Admin notification
+        DB --> Controller: Notification saved
+        Controller --> App: HTTP 201 - Report submitted
+        App --> Technician: Show submission success\nAwaiting Admin review
+        note over App,DB
+          Complaint status remains
+          Assigned - In Progress.
+          Admin must review the report
+          before changing the status.
+        end note
+    else Database insertion failed
+        DB --> Controller: Insertion failed
+        Controller -> Storage: Delete uploaded photo
+        Storage --> Controller: Cleanup completed
+        Controller --> App: HTTP 500 - Submission failed
+        App --> Technician: Display submission error
+    end
+end
+
+@enduml
