@@ -32,9 +32,9 @@ erDiagram
 
     COMPLAINTS {
         int id PK
-        int reporter_id FK
-        int created_by_admin_id FK
-        int category_id FK
+        int reporter_id FK "NULL"
+        int created_by_admin_id FK "NULL"
+        int category_id FK "NOT NULL"
         varchar_200 title "NOT NULL"
         text description
         varchar_200 location "NOT NULL"
@@ -47,12 +47,10 @@ erDiagram
 
     ASSIGNMENTS {
         int id PK
-        int complaint_id FK
+        int complaint_id FK, UK "NOT NULL"
         int technician_id FK
         int assigned_by_admin_id FK
         datetime assigned_at
-        datetime ended_at
-        boolean is_active
     }
 
     COMPLETION_REPORTS {
@@ -63,7 +61,7 @@ erDiagram
         text remark
         datetime submitted_at
         varchar_20 review_status "NOT NULL DEFAULT 'PENDING'"
-        text admin_review_remark "NULL"
+        text review_remark "NULL"
         int reviewed_by_admin_id FK "NULL"
         datetime reviewed_at "NULL"
     }
@@ -83,10 +81,10 @@ erDiagram
         int id PK
         int complaint_id FK
         int changed_by_user_id FK
-        string previous_status
+        string old_status
         string new_status
         text remark
-        datetime changed_at
+        datetime created_at
     }
 
     USERS ||--o{ AUTH_TOKENS : holds
