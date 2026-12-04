@@ -32,7 +32,7 @@
   +--------------------------------------+
 
   ==
-  [Dashboard] [Complaints] [Users] [Notifications]
+  [Dashboard] [Complaints] [Users] [Notifications] [Account]
 }
 @endsalt
 
@@ -47,27 +47,34 @@
   Filter by Status
   [ All Statuses              v ]
 
+  Filter by Category
+  [ All Categories            v ]
+  ' Combined filtering: keyword, status, and category apply AND logic.
+
   [ + CREATE COMPLAINT ]
 
   +--------------------------------------+
   | Broken Classroom Light               |
+  | Category: Electrical Problems        |
   | Reporter: Ahmad                      |
   | Status: Under Review                 |
   | [VIEW] [EDIT] [DELETE]               |
   +--------------------------------------+
   | Water Leakage                        |
+  | Category: Plumbing & Water           |
   | Reporter: Siti                       |
   | Status: In Progress                  |
   | [VIEW] [EDIT] [DELETE]               |
   +--------------------------------------+
   | Damaged Classroom Chair              |
+  | Category: Furniture & Fixtures       |
   | Reporter: Admin-created              |
   | Status: Closed                       |
   | [VIEW] [EDIT] [DELETE]               |
   +--------------------------------------+
 
   ==
-  [Dashboard] [Complaints] [Users] [Notifications]
+  [Dashboard] [Complaints] [Users] [Notifications] [Account]
 }
 @endsalt
 
@@ -79,6 +86,7 @@
 
   Complaint: Broken Classroom Light
 
+  Category: Electrical Problems
   Reporter: Ahmad
   Location: Building A - Room 101
 
@@ -102,6 +110,79 @@
   [ ASSIGN / REASSIGN TECHNICIAN ]
   [ UPDATE STATUS ]
   [ DELETE COMPLAINT ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>CREATE COMPLAINT</b>
+
+  Complaint Title
+  "                            "
+
+  Category (Required)
+  [ Select Category              v ]
+  ' Loaded via authenticated GET /api/v1/categories:
+  ' Electrical Problems | Plumbing & Water | Furniture & Fixtures
+  ' Building & Structural | Cleaning & Sanitation | IT & Network
+
+  Description
+  {+
+    |
+    |
+    |
+  }
+
+  Location (Enter Manually)
+  "                            "
+
+  <b>Attach Photo (Optional)</b>
+  [ SELECT PHOTO ]
+  No photo selected
+
+  Note:
+  Category is mandatory (NOT NULL).
+  Admin-created complaints do not require
+  an associated Reporter.
+
+  ==
+  [       CREATE COMPLAINT       ]
+  [            CANCEL            ]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>EDIT COMPLAINT</b>
+
+  Complaint Title
+  "Broken Classroom Light      "
+
+  Category (Required)
+  [ Electrical Problems          v ]
+  ' Admin may change category from the 6 predefined options
+
+  Description
+  {+
+    Classroom light is not functioning.
+    |
+    |
+  }
+
+  Location (Enter Manually)
+  "Building A - Room 101       "
+
+  <b>Photo (Optional)</b>
+  [ PHOTO PREVIEW ]
+  [ REPLACE PHOTO ]
+
+  ==
+  [         SAVE CHANGES         ]
+  [            CANCEL            ]
 }
 @endsalt
 
@@ -163,8 +244,17 @@
   Current Complaint Status
   [ ASSIGNED - IN PROGRESS ]
 
+  <b>Rework / Review Remark (Required for Rework)</b>
+  {+
+    |
+    |
+  }
+  ' Historical completion reports are preserved.
+  ' Request Rework keeps status ASSIGNED_IN_PROGRESS so Technician can submit another report.
+
   ==
   [ MARK AS COMPLETED ]
+  [ REQUEST REWORK ]
   [ CLOSE COMPLAINT ]
   [             BACK            ]
 }
@@ -215,6 +305,8 @@
   [ All Roles                  v ]
 
   [ + CREATE USER ]
+  ' Manages Reporter and Technician accounts only.
+  ' Admin accounts are provisioned outside the app (no Admin creation or promotion via UI/API).
 
   +--------------------------------------+
   | Ahmad                                |
@@ -231,7 +323,7 @@
   +--------------------------------------+
 
   ==
-  [Dashboard] [Complaints] [Users] [Notifications]
+  [Dashboard] [Complaints] [Users] [Notifications] [Account]
 }
 @endsalt
 
@@ -254,6 +346,24 @@
   +--------------------------------------+
 
   ==
-  [Dashboard] [Complaints] [Users] [Notifications]
+  [Dashboard] [Complaints] [Users] [Notifications] [Account]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Administrator</b>
+  ==
+  <b>ACCOUNT / SETTINGS</b>
+
+  Name: Administrator
+  Email: admin@umy.ac.id
+  Role: ADMIN
+
+  ==
+  [             LOGOUT             ]
+
+  ==
+  [Dashboard] [Complaints] [Users] [Notifications] [Account]
 }
 @endsalt

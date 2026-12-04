@@ -22,8 +22,8 @@ UI -> VM : loadComplaint(complaintId)
 VM -> Repo : getComplaint(complaintId)
 Repo -> Network : GET complaint details
 Network -> API : Authenticated API request
-API -> DB : Retrieve complaint and assignment
-DB --> API : Complaint details
+API -> DB : Retrieve complaint, category, and assignment
+DB --> API : Complaint details (including category)
 API --> Network : Complaint response
 Network --> Repo : Complaint data
 Repo --> VM : Complaint data
@@ -33,15 +33,15 @@ Admin -> UI : Select Technician
 UI -> VM : assignTechnician(complaintId, technicianId)
 VM -> Repo : assignTechnician()
 
-Repo -> Network : POST assignment request
+Repo -> Network : POST /api/v1/complaints/{id}/assign
 Network -> API : Authenticated API request
 
 API -> API : Authenticate Admin
 API -> API : Verify Admin role
-API -> DB : Validate complaint and Technician
+API -> DB : Begin transaction & lock complaint\nValidate complaint and active Technician
 
 alt Invalid complaint or Technician
-    DB --> API : Validation failure
+    DB --> API : Validation failure (rollback)
     API --> Network : Error response
     Network --> Repo : Assignment failed
     Repo --> VM : Error
@@ -52,14 +52,23 @@ else Valid assignment
 
     DB --> API : Valid records
 
-    alt Existing active assignment
-        API -> DB : End previous assignment
+    alt Existing active assignment (reassignment)
+        API -> DB : End previous active assignment
         DB --> API : Previous assignment updated
     end
 
-    API -> DB : Create new assignment record
-    API -> DB : Update complaint status\nif Under Review
-    DB --> API : Changes saved
+    API -> DB : Create new active assignment record
+    opt Complaint status was UNDER_REVIEW
+        API -> DB : Update complaint status to ASSIGNED_IN_PROGRESS
+        API -> DB : Insert COMPLAINT_STATUS_HISTORY\n(UNDER_REVIEW -> ASSIGNED_IN_PROGRESS)
+    end
+    DB --> API : Commit transaction
+
+    opt Reassignment occurred (previous Technician exists)
+        API -> Notification : Notify previously assigned Technician\n(unassigned; no duplicate notifications)
+        Notification -> DB : Insert notification
+        DB --> Notification : Notification saved
+    end
 
     API -> Notification : Notify newly assigned Technician
     Notification -> DB : Insert notification

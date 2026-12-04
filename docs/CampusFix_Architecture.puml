@@ -21,18 +21,19 @@ actor "Technician" as Technician
 package "Android Application" {
 
     package "Presentation Layer" {
-        component "Jetpack Compose UI" as UI
-        component "ViewModel" as VM
+        component "Jetpack Compose UI\n(Navigation Compose)" as UI
+        component "ViewModel (MVVM)" as VM
     }
 
     package "Data Layer" {
         component "Repository Pattern" as Repo
-        component "Retrofit + OkHttp" as Network
-        database "SQLite Database\n(Local Drafts)" as SQLite
+        component "Retrofit + OkHttp\n(Bearer JWT Auth)" as Network
+        database "SQLite Database\n(Local Drafts & Cached Categories)" as SQLite
     }
 
     package "Android Device Storage" {
         component "App-Private File Storage\n(Draft Photos)" as LocalFiles
+        component "Android Keystore Encrypted Storage\n(JWT & Refresh Tokens)" as TokenStorage
     }
 
     UI --> VM
@@ -40,15 +41,16 @@ package "Android Application" {
     Repo --> Network
     Repo --> SQLite
     Repo --> LocalFiles
+    Repo --> TokenStorage
 }
 
-package "Backend Server (XAMPP)" {
+package "Backend Server (Local XAMPP / LAN)" {
 
-    component "Apache Web Server" as Apache
+    component "Apache HTTP Server" as Apache
     component "PHP REST API" as API
 
     database "MySQL Database" as MySQL
-    folder "Server Image Storage" as ImageStorage
+    folder "Private Server Image Storage\n(Authenticated API Access)" as ImageStorage
 
     Apache --> API
     API --> MySQL
@@ -63,12 +65,18 @@ Network <--> Apache : HTTPS / HTTP\nJSON + Multipart
 
 note right of SQLite
   Stores unsubmitted
-  complaint drafts locally.
+  complaint drafts and
+  cached complaint categories
+  locally for offline draft use.
+  New offline drafts require a
+  prior category sync; existing
+  drafts remain accessible offline.
 end note
 
 note right of MySQL
   Stores server-side data:
-  - Users
+  - Users & Auth Tokens (hashed refresh tokens)
+  - Complaint Categories
   - Complaints
   - Assignments
   - Completion Reports
@@ -78,12 +86,18 @@ end note
 
 note bottom of API
   Handles:
-  - Authentication
+  - JWT (15m) + Refresh Token (7d) auth
   - Role-based authorization
-  - Validation
-  - Business logic
-  - Database operations
-  - Image handling
+  - Validation & image content checks
+  - Business logic & rework rules
+  - Database operations (PDO)
+  - Authenticated private image serving
+end note
+
+note bottom of Apache
+  v1.0 runs locally on XAMPP (LAN access
+  for Android devices). No cloud server,
+  cloud DB/storage, or VPS in v1.0.
 end note
 
 @enduml

@@ -36,6 +36,7 @@ rectangle "CampusFix System" {
         usecase "Manage User Accounts" as UC_Users
         usecase "Assign / Reassign Technician" as UC_Assign
         usecase "Review Completion Report" as UC_Review
+        usecase "Request Rework with Remark" as UC_Rework
         usecase "Change Complaint Status" as UC_Change
         usecase "Close Complaint with Remark" as UC_Close
     }
@@ -74,6 +75,7 @@ UC_Manage <-- Admin
 UC_Users <-- Admin
 UC_Assign <-- Admin
 UC_Review <-- Admin
+UC_Rework <-- Admin
 UC_Change <-- Admin
 UC_Close <-- Admin
 UC_Notifications <-- Admin
@@ -87,5 +89,33 @@ Technician --> UC_Details
 Technician --> UC_Complete
 Technician --> UC_Notifications
 Technician --> UC_Read
+
+note right of UC_Users
+  Admin user management applies to Reporter and Technician accounts only.
+  Admin accounts are provisioned outside the application via controlled
+  database seeding/deployment (no Admin registration screen). Normal UI/API
+  operations cannot create another Admin or promote users to Admin.
+end note
+
+note bottom of "CampusFix System"
+  Canonical roles: REPORTER, ADMIN, TECHNICIAN.
+  Canonical statuses: UNDER_REVIEW, ASSIGNED_IN_PROGRESS, COMPLETED, CLOSED.
+  Auth: Bearer JWT (15m) + hashed 7d refresh token with rotation/revocation.
+  Complaints use six predefined categories retrieved via authenticated
+  GET /api/v1/categories (accessible to Reporter, Admin, and Technician):
+  Electrical Problems, Plumbing & Water, Furniture & Fixtures,
+  Building & Structural, Cleaning & Sanitation, IT & Network.
+  - Reporter selects a category on submission/drafts (with offline cached
+    categories; pre-sync offline creation blocked), views category on details,
+    and filters own complaints by status, category, and keyword (AND logic).
+  - Admin has full remote CRUDS on complaints (including Admin-created without
+    Reporter), selects/changes category, filters all complaints (AND logic),
+    reviews completion reports (multiple reports preserved), and may request
+    rework with a mandatory remark (keeps ASSIGNED_IN_PROGRESS).
+  - Technician views category on assigned task details (no category filtering)
+    and can submit a new completion report after rework.
+  - Images (JPEG/PNG/WebP, max 5 MB) are stored privately and served via
+    authenticated API endpoints. Local deployment uses XAMPP + LAN (v1.0).
+end note
 
 @enduml

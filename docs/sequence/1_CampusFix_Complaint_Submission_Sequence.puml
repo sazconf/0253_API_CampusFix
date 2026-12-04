@@ -19,11 +19,24 @@ control "PHP REST API" as API
 database "MySQL Database" as DB
 control "Notification Service" as Notification
 
-Reporter -> UI : Enter complaint details
+Reporter -> UI : Open complaint form
+UI -> VM : loadCategories()
+VM -> Repo : getCategories()
+Repo -> Network : Authenticated GET /api/v1/categories
+Network -> API : GET /api/v1/categories (Bearer token)
+API -> API : Authenticate user\n(Reporter, Admin, or Technician)
+API -> DB : Retrieve predefined categories
+DB --> API : Category list (id, name, description)
+API --> Network : HTTP 200 - Category list
+Network --> Repo : Categories (cached locally)
+Repo --> VM : Categories
+VM --> UI : Display category options
+
+Reporter -> UI : Select category and enter complaint details
 Reporter -> UI : Submit complaint
 
 UI -> VM : submitComplaint(formData)
-VM -> VM : Validate required fields
+VM -> VM : Validate required fields and category
 
 alt Invalid complaint data
     VM --> UI : Return validation errors
@@ -33,11 +46,13 @@ else Valid complaint data
     VM -> Repo : submitComplaint(formData)
 
     Repo -> Network : Send authenticated API request
-    Network -> API : POST complaint\n(JSON + optional multipart photo)
+    Network -> API : POST /api/v1/complaints\n(Bearer JWT + category_id + optional photo)
 
-    API -> API : Authenticate user
-    API -> API : Verify Reporter role
-    API -> API : Validate complaint data
+    API -> API : Authenticate user (Bearer JWT)
+    API -> API : Verify REPORTER role
+    API -> API : Validate fields & optional photo\n(JPEG/PNG/WebP, <= 5 MB, image content)
+    API -> DB : Verify category_id exists
+    DB --> API : Category validation result
 
     alt Authentication or validation fails
         API --> Network : Error response
@@ -47,12 +62,17 @@ else Valid complaint data
         UI --> Reporter : Show failure message
 
     else Submission successful
-        API -> DB : Insert complaint
+        opt Optional photo uploaded
+            API -> API : Store photo in private server storage
+        end
+
+        API -> DB : Insert complaint (status = UNDER_REVIEW)
+        API -> DB : Insert initial COMPLAINT_STATUS_HISTORY\n(previous = NULL, new = UNDER_REVIEW)
         DB --> API : Return complaint ID
 
-        API -> Notification : Notify Administrators
-        Notification -> DB : Insert Admin notifications
-        DB --> Notification : Notification saved
+        API -> Notification : Notify all active Admins
+        Notification -> DB : Insert notification per active Admin
+        DB --> Notification : Notifications saved
         Notification --> API : Notification result
 
         API --> Network : Success response\n(complaint ID and details)
@@ -63,5 +83,12 @@ else Valid complaint data
         UI --> Reporter : Complaint submitted successfully
     end
 end
+
+note over UI, DB
+  category_id is mandatory for every complaint
+  (both Reporter-created and Admin-created).
+  If offline before first category sync, creating/saving
+  a new draft is blocked with an internet-required message.
+end note
 
 @enduml

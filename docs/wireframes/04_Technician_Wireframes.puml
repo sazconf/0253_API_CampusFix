@@ -32,7 +32,7 @@
   +--------------------------------------+
 
   ==
-  [Dashboard] [My Tasks] [Notifications]
+  [Dashboard] [My Tasks] [Notifications] [Account]
 }
 @endsalt
 
@@ -62,7 +62,7 @@
   +--------------------------------------+
 
   ==
-  [Dashboard] [My Tasks] [Notifications]
+  [Dashboard] [My Tasks] [Notifications] [Account]
 }
 @endsalt
 
@@ -74,6 +74,9 @@
 
   Complaint
   Broken Classroom Light
+
+  Category
+  Electrical Problems
 
   Location
   Building A - Room 101
@@ -108,6 +111,8 @@
   <b>Completion Photo (Required)</b>
   [ SELECT / TAKE PHOTO ]
   No photo selected
+  ' Supported formats: JPEG, PNG, WebP (max 5 MB).
+  ' Stored privately on server and served via authenticated API endpoints.
 
   <b>Completion Remark (Required)</b>
   {+
@@ -119,6 +124,7 @@
 
   Ensure that the photo shows the
   completed maintenance work.
+  ' Multiple completion reports are allowed (including resubmission after Admin rework).
 
   ==
   [       SUBMIT REPORT       ]
@@ -173,6 +179,24 @@
   +--------------------------------------+
 
   ==
-  [Dashboard] [My Tasks] [Notifications]
+  [Dashboard] [My Tasks] [Notifications] [Account]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Technician</b>
+  ==
+  <b>ACCOUNT / SETTINGS</b>
+
+  Name: Muhammad Ali
+  Email: technician@umy.ac.id
+  Role: TECHNICIAN
+
+  ==
+  [             LOGOUT             ]
+
+  ==
+  [Dashboard] [My Tasks] [Notifications] [Account]
 }
 @endsalt

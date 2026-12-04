@@ -40,9 +40,18 @@ package "User Management" {
         +passwordHash: string
         +role: UserRole
         +isActive: boolean
-        +deletedAt: datetime
+        +deletedAt: datetime [nullable]
         +createdAt: datetime
         +updatedAt: datetime
+    }
+
+    class AuthToken {
+        +id: int
+        +userId: int
+        +tokenHash: string
+        +expiresAt: datetime
+        +revokedAt: datetime [nullable]
+        +createdAt: datetime
     }
 }
 
@@ -52,10 +61,18 @@ package "User Management" {
 
 package "Complaint Management" {
 
+    class ComplaintCategory {
+        +id: int
+        +name: string
+        +description: string
+        +createdAt: timestamp
+    }
+
     class Complaint {
         +id: int
         +reporterId: int [nullable]
         +createdByAdminId: int [nullable]
+        +categoryId: int
         +title: string
         +description: text
         +location: string
@@ -83,14 +100,18 @@ package "Complaint Management" {
         +photoPath: string
         +remark: text
         +submittedAt: datetime
+        +reviewStatus: string
+        +adminReviewRemark: text [nullable]
+        +reviewedByAdminId: int [nullable]
+        +reviewedAt: datetime [nullable]
     }
 
     class ComplaintStatusHistory {
         +id: int
         +complaintId: int
         +changedByUserId: int
-        +previousStatus: string
-        +newStatus: string
+        +previousStatus: ComplaintStatus [nullable]
+        +newStatus: ComplaintStatus
         +remark: text [nullable]
         +changedAt: datetime
     }
@@ -109,6 +130,7 @@ package "Notification Management" {
         +title: string
         +message: text
         +isRead: boolean
+        +readAt: datetime [nullable]
         +createdAt: datetime
     }
 }
@@ -119,8 +141,17 @@ package "Notification Management" {
 
 package "Android Local Storage" {
 
+    class CachedComplaintCategory {
+        +id: int
+        +name: string
+        +description: string
+    }
+
     class ComplaintDraft {
         +id: int
+        +userId: int
+        +categoryId: int
+        +categoryName: string [nullable]
         +title: string
         +description: text
         +location: string
@@ -134,8 +165,10 @@ package "Android Local Storage" {
 ' RELATIONSHIPS
 ' =========================
 
+User "1" -- "0..*" AuthToken : sessions
 User "0..1" <-- "0..*" Complaint : reporter
 User "0..1" <-- "0..*" Complaint : createdByAdmin
+ComplaintCategory "1" <-- "0..*" Complaint : category
 
 Complaint "1" -- "0..*" Assignment : assignments
 
@@ -144,6 +177,7 @@ User "1" <-- "0..*" Assignment : assignedByAdmin
 
 Complaint "1" -- "0..*" CompletionReport : reports
 User "1" <-- "0..*" CompletionReport : submittedBy
+User "0..1" <-- "0..*" CompletionReport : reviewedByAdmin
 
 Complaint "1" -- "0..*" ComplaintStatusHistory : statusHistory
 User "1" <-- "0..*" ComplaintStatusHistory : changedBy
@@ -158,20 +192,62 @@ Complaint "0..1" <-- "0..*" Notification : relatedTo
 User ..> UserRole
 Complaint ..> ComplaintStatus
 
+note right of User
+  Admin accounts are provisioned outside the application via
+  controlled database seeding or deployment (no Admin registration
+  screen). Normal UI/API user management manages Reporter and
+  Technician accounts only and rejects creating or assigning ADMIN.
+  Users are soft-deleted (email remains permanently reserved via UNIQUE);
+  deactivating an account revokes all AuthTokens.
+  Auth: JWT access token (15m) + hashed 7d opaque refresh token
+  with rotation and multi-session support.
+end note
+
 note right of Assignment
   Historical assignments are retained.
-  Only one assignment per complaint
-  may be active at a time.
+  DB transactions and locking/validation enforce
+  at most one active assignment per complaint.
 end note
 
 note right of CompletionReport
-  Photo and remark are mandatory.
-  Submitted by the assigned Technician.
+  Photo (JPEG/PNG/WebP, max 5 MB) and remark are mandatory.
+  reviewStatus: PENDING (default), APPROVED, REWORK_REQUESTED.
+  Rework requires adminReviewRemark, records reviewing Admin & timestamp,
+  notifies assigned Technician, and keeps complaint ASSIGNED_IN_PROGRESS.
+  Multiple completion reports per complaint are allowed and historical
+  reports are preserved. Submitted by the assigned Technician.
+end note
+
+note right of ComplaintCategory
+  Six predefined categories seeded in MySQL:
+  - Electrical Problems
+  - Plumbing & Water
+  - Furniture & Fixtures
+  - Building & Structural
+  - Cleaning & Sanitation
+  - IT & Network
+  Physical schema: id (PK), name VARCHAR(100) UNIQUE NOT NULL,
+  description VARCHAR(255) NOT NULL, created_at NOT NULL (no updated_at).
+  Retrieved via authenticated GET /api/v1/categories
+  (accessible to Reporter, Admin, and Technician).
+  No category-management UI in v1.0.
+  COMPLAINTS.category_id is NOT NULL (mandatory for Reporter- and
+  Admin-created complaints) with ON DELETE RESTRICT.
 end note
 
 note bottom of ComplaintDraft
-  Stored locally in Android SQLite.
-  Separate from the remote MySQL database.
+  Stored locally in Android SQLite (no Room, no cloud sync) alongside
+  cached categories (CachedComplaintCategory) for offline draft use.
+  Scoped by userId to the current authenticated Reporter (one Reporter
+  must not see another Reporter's drafts after account switching).
+  Category is mandatory for every draft:
+  - If offline before first category sync, existing drafts
+    remain accessible, but creating/saving a new draft is
+    blocked with a message that internet is required.
+  - Once cached, offline creation/saving is enabled.
+  Retains selected categoryId across save, edit,
+  search, and submit; backend validates categoryId
+  on upload and preserves the draft on failure.
 end note
 
 note bottom of Complaint

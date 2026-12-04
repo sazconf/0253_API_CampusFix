@@ -19,47 +19,80 @@ control "PHP REST API" as API
 
 == Create Draft ==
 
-Reporter -> UI : Enter complaint details
-Reporter -> UI : Save as draft
-UI -> VM : saveDraft(draftData)
-VM -> VM : Validate draft fields
-VM -> Repo : saveDraft(draftData)
+Reporter -> UI : Open complaint / draft form
+UI -> VM : loadCategories()
+VM -> Repo : getCategories()
 
-opt Photo attached
-    Repo -> Storage : Copy photo to app-private storage
-    Storage --> Repo : Return local photo URI
+alt Online
+    Repo -> Network : Authenticated GET /api/v1/categories
+    Network -> API : GET /api/v1/categories (Bearer token)
+    API --> Network : Predefined categories (id, name, description)
+    Network --> Repo : Categories
+    Repo -> DB : Cache category list locally
+    DB --> Repo : Categories cached
+    Repo --> VM : Categories available
+else Offline
+    Repo -> DB : SELECT cached categories
+    DB --> Repo : Cached category list (if any)
+    Repo --> VM : Cached categories or empty
 end
 
-Repo -> DB : INSERT draft
-DB --> Repo : Draft saved
-Repo --> VM : Save confirmation
-VM --> UI : Display saved draft
-UI --> Reporter : Draft saved successfully
+alt Categories unavailable (offline before first sync)
+    VM --> UI : Block draft creation/saving
+    UI --> Reporter : Display message: Internet connection\nis required to load complaint categories
+else Categories available (online or cached offline)
+    VM --> UI : Display category options
+
+    Reporter -> UI : Select category and enter complaint details
+    Reporter -> UI : Save as draft
+    UI -> VM : saveDraft(draftData)
+    VM -> VM : Validate draft fields and mandatory category
+    VM -> Repo : saveDraft(draftData)
+
+    opt Photo attached
+        Repo -> Storage : Copy photo to app-private storage
+        Storage --> Repo : Return local photo URI
+    end
+
+    Repo -> DB : INSERT draft (scoped by current user_id,\nretaining category_id)
+    DB --> Repo : Draft saved
+    Repo --> VM : Save confirmation
+    VM --> UI : Display saved draft
+    UI --> Reporter : Draft saved successfully
+end
 
 == View and Search Drafts ==
 
+note over UI, DB
+  Existing saved drafts remain accessible offline
+  even if no category list has been cached yet.
+  All SQLite draft operations are scoped to the
+  current authenticated Reporter's user_id
+  (no cross-user visibility; no Room; no cloud sync).
+end note
+
 Reporter -> UI : Open drafts
 UI -> VM : loadDrafts()
-VM -> Repo : getAllDrafts()
-Repo -> DB : SELECT drafts
+VM -> Repo : getAllDrafts(currentUserId)
+Repo -> DB : SELECT drafts WHERE user_id = currentUserId
 DB --> Repo : Draft records
 Repo --> VM : Draft list
 VM --> UI : Display drafts
 
 Reporter -> UI : Search drafts
 UI -> VM : searchDrafts(keyword)
-VM -> Repo : searchDrafts(keyword)
-Repo -> DB : Search title, description, location
-DB --> Repo : Matching drafts
+VM -> Repo : searchDrafts(currentUserId, keyword)
+Repo -> DB : Search title, description, location, category\nWHERE user_id = currentUserId
+DB --> Repo : Matching drafts (with retained category)
 Repo --> VM : Search results
 VM --> UI : Display results
 
 == Update Draft ==
 
-Reporter -> UI : Edit draft
+Reporter -> UI : Edit draft (details and/or selected category)
 UI -> VM : updateDraft(draftId, data)
-VM -> Repo : updateDraft(data)
-Repo -> DB : UPDATE draft
+VM -> Repo : updateDraft(currentUserId, draftId, data)
+Repo -> DB : UPDATE draft WHERE id = draftId\nAND user_id = currentUserId (retaining category_id)
 DB --> Repo : Update confirmation
 Repo --> VM : Update result
 VM --> UI : Refresh draft
@@ -69,8 +102,8 @@ UI --> Reporter : Draft updated
 
 Reporter -> UI : Delete draft
 UI -> VM : deleteDraft(draftId)
-VM -> Repo : deleteDraft(draftId)
-Repo -> DB : DELETE draft
+VM -> Repo : deleteDraft(currentUserId, draftId)
+Repo -> DB : DELETE draft WHERE id = draftId AND user_id = currentUserId
 DB --> Repo : Delete confirmation
 
 opt Draft has stored photo
@@ -86,22 +119,22 @@ UI --> Reporter : Draft deleted
 
 Reporter -> UI : Select draft and submit
 UI -> VM : submitDraft(draftId)
-VM -> Repo : getDraft(draftId)
-Repo -> DB : SELECT draft
+VM -> Repo : getDraft(currentUserId, draftId)
+Repo -> DB : SELECT draft WHERE id = draftId AND user_id = currentUserId
 DB --> Repo : Draft data
 
-Repo -> Network : POST complaint with optional photo
+Repo -> Network : POST complaint (with category_id and optional photo)
 Network -> API : Authenticated submission request
 
 API -> API : Authenticate and validate Reporter
-API -> API : Validate complaint data
+API -> API : Validate complaint data and category_id
 
 alt API submission successful
     API -> API : Save complaint and optional photo
     API --> Network : Successful response
     Network --> Repo : Submission confirmed
 
-    Repo -> DB : DELETE submitted draft
+    Repo -> DB : DELETE submitted draft WHERE id = draftId AND user_id = currentUserId
     DB --> Repo : Draft deleted
 
     opt Draft has stored photo
@@ -118,7 +151,8 @@ else Network or API failure
     Network --> Repo : Submission failed
 
     note right of Repo
-      Preserve the local draft
+      Preserve the local draft,
+      selected category_id,
       and its photo.
     end note
 

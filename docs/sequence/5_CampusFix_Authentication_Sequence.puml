@@ -93,11 +93,13 @@ else Account found
             UI --> User : Show account unavailable
 
         else Account active
-            API -> API : Generate authentication token
-            API --> Network : Login success\n(token and user role)
+            API -> API : Issue JWT access token (15m)\nand opaque refresh token (7d)
+            API -> DB : Store hashed refresh token\nin AUTH_TOKENS (multi-session supported)
+            DB --> API : Refresh token saved
+            API --> Network : Login success\n(JWT, refresh token, and user role)
             Network --> Repo : Authentication response
-            Repo -> TokenStorage : Store token securely
-            TokenStorage --> Repo : Token stored
+            Repo -> TokenStorage : Store tokens in Android Keystore\nencrypted storage
+            TokenStorage --> Repo : Tokens stored
             Repo --> VM : Login confirmed
             VM --> UI : Navigate by user role
             UI --> User : Display role-specific dashboard
@@ -105,15 +107,59 @@ else Account found
     end
 end
 
+== Token Refresh (Rotation) ==
+
+Repo -> Network : POST /api/v1/auth/refresh\n(current refresh token)
+Network -> API : Refresh request
+API -> DB : Lookup hashed refresh token\n(valid, not expired, not revoked, user active)
+
+alt Refresh token invalid, expired, revoked, or user inactive
+    API --> Network : HTTP 401 - Re-authentication required
+    Network --> Repo : Refresh failed
+    Repo -> TokenStorage : Clear stored tokens
+else Valid refresh token
+    API -> DB : Revoke previous refresh token\nand store new hashed refresh token
+    API -> API : Issue new JWT access token (15m)
+    API --> Network : HTTP 200 - New JWT and rotated refresh token
+    Network --> Repo : Refreshed tokens
+    Repo -> TokenStorage : Update Keystore encrypted storage
+end
+
+== User Logout ==
+
+User -> UI : Trigger logout
+UI -> VM : logout()
+VM -> Repo : logout()
+Repo -> Network : POST /api/v1/auth/logout\n(Bearer JWT + current refresh token)
+Network -> API : Logout request
+API -> DB : Revoke current refresh token
+DB --> API : Token revoked
+API --> Network : HTTP 200 - Logged out
+Network --> Repo : Logout confirmed
+Repo -> TokenStorage : Clear stored tokens
+TokenStorage --> Repo : Cleared
+Repo --> VM : Session ended
+VM --> UI : Navigate to Login screen
+
 note over API, DB
-  Only public registration creates Reporter accounts.
-  Admin and Technician accounts are created
-  through Admin user management.
+  Public registration creates REPORTER accounts only; there is no Admin registration screen.
+  TECHNICIAN (and REPORTER) accounts are managed through Admin user management.
+  ADMIN accounts are provisioned outside the application via controlled database seeding
+  or deployment. Admin cannot create another Admin or promote a Reporter/Technician to Admin,
+  and normal user-management API operations reject attempts to create or assign the ADMIN role.
+  Soft-deleted users' emails remain permanently reserved (USERS.email UNIQUE; no reuse).
+  Deactivating or soft-deleting a user revokes all active refresh tokens in AUTH_TOKENS,
+  and protected endpoints verify active & non-deleted user status.
 end note
 
 note over Repo, TokenStorage
-  Exact token type, expiration,
-  refresh and storage policy are TBD.
+  Approved v1.0 token policy:
+  - JWT access token (15-minute lifetime, Bearer header; no access-token blacklist)
+  - Opaque refresh token (7-day lifetime, hashed in MySQL, rotated on refresh)
+  - Logout revokes the current refresh token and clears local Android Keystore tokens;
+    an already-issued JWT may remain valid until its 15-minute expiration (protected
+    endpoints also enforce active & non-deleted user status).
+  - Multiple active sessions per user allowed; stored in Android Keystore encrypted storage.
 end note
 
 @enduml

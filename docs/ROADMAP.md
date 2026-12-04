@@ -29,11 +29,13 @@
 
 ### Milestone 3: Database Schema & Connection
 - [ ] Implement PDO database connection manager and transaction helper
-- [ ] Create migration for `users` table (roles, active status, soft delete)
-- [ ] Create migration for `complaints` table
-- [ ] Create migration for `assignments` table (active flag & history)
-- [ ] Create migration for `completion_reports`, `notifications`, and `complaint_status_history` tables
-- [ ] Add database schema runner / seed script for initial Admin and sample users
+- [ ] Create migration for `users` table (`name VARCHAR(150)`, `email VARCHAR(191) UNIQUE` permanently reserved on soft delete; canonical roles `REPORTER`, `ADMIN`, `TECHNICIAN`; active status; `deleted_at`)
+- [ ] Create migration for `auth_tokens` table (hashed 7-day refresh tokens, `expires_at`, `revoked_at`, `ON DELETE CASCADE`)
+- [ ] Create migration for `complaint_categories` table (`id` PK, `name VARCHAR(100) UNIQUE NOT NULL`, `description VARCHAR(255) NOT NULL`, `created_at NOT NULL`, no `updated_at`; 6 predefined seeded categories; no category-management UI in v1.0)
+- [ ] Create migration for `complaints` table (`title VARCHAR(200)`, `location VARCHAR(200)`; canonical statuses `UNDER_REVIEW`, `ASSIGNED_IN_PROGRESS`, `COMPLETED`, `CLOSED`; mandatory `category_id` `RESTRICT`; `reporter_id` `SET NULL`; `created_by_admin_id` `RESTRICT`; indexes on FKs, status, category, reporter)
+- [ ] Create migration for `assignments` table (`complaint_id` `CASCADE`, `technician_id`/`assigned_by_admin_id` `RESTRICT`, active flag & history)
+- [ ] Create migration for `completion_reports` (`CASCADE` from complaint, `technician_id`/`reviewed_by_admin_id` `RESTRICT`, `review_status VARCHAR(20) DEFAULT 'PENDING'`, `admin_review_remark`, `reviewed_at`), `notifications` (`title VARCHAR(150)`, nullable `read_at`, `CASCADE` from user & complaint), and `complaint_status_history` (`CASCADE` from complaint, `changed_by_user_id` `RESTRICT`) tables
+- [ ] Add database schema runner / seed script for predefined complaint categories, controlled out-of-band Admin provisioning, and sample Reporter/Technician users
 
 ### Milestone 4: API Routing & Response Conventions
 - [x] Implement centralized JSON API response and error handler (established in M2)
@@ -43,54 +45,56 @@
 - [ ] Extract dedicated CORS middleware and implement centralized input/file validation helpers
 
 ### Milestone 5: Authentication & Authorization
-- [ ] Implement token generation/verification utility and `auth_tokens` / session handling
-- [ ] Implement Reporter public registration (`POST /auth/register`)
-- [ ] Implement login (`POST /auth/login`) and logout (`POST /auth/logout`)
-- [ ] Implement authentication middleware (`AuthMiddleware`)
-- [ ] Implement role-based authorization middleware (`RoleMiddleware`)
+- [ ] Implement 15-minute JWT access token + 7-day hashed opaque refresh token utility and `auth_tokens` persistence (multi-session support, refresh rotation, logout revocation, account-deactivation bulk revocation)
+- [ ] Implement Reporter public registration (`POST /api/v1/auth/register`)
+- [ ] Implement login (`POST /api/v1/auth/login`), token refresh (`POST /api/v1/auth/refresh`), and logout (`POST /api/v1/auth/logout`)
+- [ ] Implement authentication middleware (`AuthMiddleware` validating Bearer JWT)
+- [ ] Implement role-based authorization middleware (`RoleMiddleware` for `REPORTER`, `ADMIN`, `TECHNICIAN`)
 - [ ] Add authentication endpoint verification tests
 
 ### Milestone 6: User Management (Admin)
 - [ ] Implement `UserModel` with filtering, active/soft-delete scopes
-- [ ] Implement `UserService` enforcing Admin protection rules (no creating/promoting Admin via normal API)
+- [ ] Implement `UserService` enforcing Admin protection rules (Admin accounts provisioned outside the app via controlled seeding/deployment; no Admin registration screen; normal user-management UI/API rejects creating Admin or promoting Reporter/Technician to Admin)
 - [ ] Implement Admin user listing and detail retrieval
 - [ ] Implement Admin Technician/Reporter creation and profile editing
 - [ ] Implement role switching (Reporter ↔ Technician), disable/reactivate, and soft deletion
 - [ ] Add user management tests
 
 ### Milestone 7: Complaint Management
-- [ ] Implement secure image upload & safe deletion utility
-- [ ] Implement `ComplaintModel` and `ComplaintService`
-- [ ] Implement Reporter complaint submission (with optional photo) and own-complaint listing/detail
-- [ ] Implement Admin complaint CRUDS (including creating complaints without a Reporter)
-- [ ] Implement safe complaint deletion (cleaning up dependent records and associated image files inside a transaction)
+- [ ] Implement authenticated `GET /api/v1/categories` endpoint (accessible to `REPORTER`, `ADMIN`, and `TECHNICIAN`; no category-management UI in v1.0)
+- [ ] Implement secure image upload & authenticated private image serving utility (JPEG/PNG/WebP, max 5 MB, MIME/size/content validation, private storage directory)
+- [ ] Implement `ComplaintModel` and `ComplaintService` (validating `category_id` against `complaint_categories`, recording initial `UNDER_REVIEW` status history, and preserving history on ordinary edits without status changes)
+- [ ] Implement Reporter complaint submission (with mandatory category and optional photo) and own-complaint listing/detail with combined `AND` filtering (keyword, status, category)
+- [ ] Implement Admin complaint CRUDS (including creating complaints without a Reporter, selecting/changing mandatory category, and combined `AND` filtering by keyword, status, and category)
+- [ ] Implement safe complaint hard-deletion (Admin confirmation, cascading dependent records, and deleting complaint-linked image files inside a transaction)
 - [ ] Add complaint management tests
 
 ### Milestone 8: Technician Assignments
 - [ ] Implement `AssignmentModel` with active-assignment and history queries
-- [ ] Implement `AssignmentService` enforcing single active assignment per complaint and active-Technician checks
-- [ ] Implement Admin assign and reassign endpoints with history preservation
-- [ ] Implement Technician assigned-tasks listing and task-detail scope enforcement
+- [ ] Implement `AssignmentService` using DB transactions and locking/validation to enforce single active assignment per complaint and active-Technician checks
+- [ ] Implement Admin assign/reassign endpoint (`POST /api/v1/complaints/{id}/assign`) with history preservation
+- [ ] Implement Technician assigned-tasks listing (`GET /api/v1/technician/tasks`) and task-detail scope enforcement
 - [ ] Add assignment tests
 
 ### Milestone 9: Completion Reports
-- [ ] Implement `CompletionReportModel`
-- [ ] Implement `CompletionReportService` (mandatory photo, mandatory remark, assigned-Technician check, no auto-status change)
-- [ ] Implement Technician completion report submission endpoint
-- [ ] Implement Admin/Technician completion report retrieval endpoints
+- [ ] Implement `CompletionReportModel` (preserving multiple historical completion reports per complaint with `review_status` `PENDING`/`APPROVED`/`REWORK_REQUESTED`)
+- [ ] Implement `CompletionReportService` (mandatory JPEG/PNG/WebP photo <= 5 MB, mandatory remark, assigned-Technician check, no auto-status change, supports resubmission after Admin rework)
+- [ ] Implement Technician completion report submission endpoint (`POST /api/v1/complaints/{id}/completion-report`)
+- [ ] Implement Admin/Reporter/Technician completion report retrieval & authenticated image serving endpoints
 - [ ] Add completion report tests
 
 ### Milestone 10: Status Management & Business Rules
-- [ ] Implement `ComplaintStatusHistoryModel`
-- [ ] Implement status transition state machine (`Under Review` → `Assigned - In Progress` / `Closed`; `Assigned - In Progress` → `Completed` / `Closed`)
-- [ ] Enforce mandatory Admin remark when closing a complaint and immutability of terminal states (`Completed`, `Closed`)
+- [ ] Implement `ComplaintStatusHistoryModel` (immutable history; initial status + every status transition; no history row for ordinary edits without status changes)
+- [ ] Implement status transition state machine (`UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` / `CLOSED`; `ASSIGNED_IN_PROGRESS` → `COMPLETED` / `CLOSED`)
+- [ ] Implement Admin rework request endpoint (`POST /api/v1/complaints/{id}/rework` setting `review_status = REWORK_REQUESTED` with mandatory `admin_review_remark`, `reviewed_by_admin_id`, `reviewed_at`, keeping status `ASSIGNED_IN_PROGRESS`)
+- [ ] Enforce mandatory Admin remark when closing a complaint and immutability of terminal states (`COMPLETED`, `CLOSED`)
 - [ ] Implement Admin status review/update endpoint and history endpoint
 - [ ] Add status transition and business rule tests
 
 ### Milestone 11: Notifications
-- [ ] Implement `NotificationModel` and `NotificationService`
-- [ ] Hook notification triggers: new complaint → Admin, assignment/reassignment → Technician, completion report → Admin, status change → Reporter
-- [ ] Implement user notifications listing and mark-as-read endpoints (scoped to authenticated user)
+- [ ] Implement `NotificationModel` and `NotificationService` (supporting nullable `read_at` and per-recipient records)
+- [ ] Hook notification triggers: new complaint → all active Admins, assignment/reassignment → newly assigned Technician + previously assigned Technician (unassigned, no duplicates), completion report → all active Admins, rework request → currently assigned Technician, status change → associated Reporter (skipped when `reporter_id` is `NULL`)
+- [ ] Implement user notifications listing (`GET /api/v1/notifications`) and mark-as-read (`PATCH /api/v1/notifications/{id}/read`) endpoints (scoped to authenticated user; no push or polling)
 - [ ] Add notification tests
 
 ### Milestone 12: Dashboard Endpoints

@@ -20,13 +20,12 @@ control "Notification Service" as Notification
 Admin -> UI : Open completion report
 UI -> VM : loadCompletionReport(complaintId)
 VM -> Repo : getCompletionReport(complaintId)
-Repo -> Network : GET completion report
+Repo -> Network : GET /api/v1/complaints/{id}/completion-reports\n(and authenticated image endpoint)
 Network -> API : Authenticated API request
 
-API -> API : Authenticate Admin
-API -> API : Verify Admin role
-API -> DB : Retrieve complaint and report
-DB --> API : Report, photo path and complaint status
+API -> API : Authenticate & verify ADMIN role
+API -> DB : Retrieve complaint, category, and reports
+DB --> API : Reports, photo URLs, category, and status
 
 API --> Network : Report details
 Network --> Repo : Report response
@@ -34,34 +33,65 @@ Repo --> VM : Report data
 VM --> UI : Display completion evidence
 
 Admin -> UI : Review photo and remark
-Admin -> UI : Select final status
+Admin -> UI : Select review outcome
 
-alt Mark as Completed
+alt Mark as COMPLETED
     UI -> VM : changeStatus(COMPLETED)
     VM -> Repo : updateComplaintStatus()
-    Repo -> Network : PATCH status request
+    Repo -> Network : PATCH /api/v1/complaints/{id}/status
     Network -> API : Authenticated API request
 
-    API -> API : Verify Admin authorization
+    API -> API : Verify ADMIN authorization
     API -> DB : Verify current status and report
     DB --> API : Validation result
 
-    API -> DB : Update status to COMPLETED
-    API -> DB : Insert status history
+    API -> DB : Update report (review_status = APPROVED,\nreviewed_by_admin_id, reviewed_at)
+    API -> DB : Update complaint status to COMPLETED
+    API -> DB : Insert COMPLAINT_STATUS_HISTORY
     DB --> API : Changes saved
 
-    API -> Notification : Notify Reporter
-    Notification -> DB : Insert notification
-    DB --> Notification : Notification saved
-    Notification --> API : Notification result
+    opt complaint.reporter_id IS NOT NULL
+        API -> Notification : Notify associated Reporter
+        Notification -> DB : Insert notification
+        DB --> Notification : Notification saved
+        Notification --> API : Notification result
+    end
 
     API --> Network : Status updated
     Network --> Repo : Success response
     Repo --> VM : Update confirmed
     VM --> UI : Refresh complaint
-    UI --> Admin : Show Completed status
+    UI --> Admin : Show COMPLETED status
 
-else Close complaint
+else Request Rework
+    Admin -> UI : Enter mandatory rework remark
+    UI -> VM : requestRework(complaintId, remark)
+    VM -> VM : Validate non-empty remark
+
+    alt Remark is empty
+        VM --> UI : Validation error
+        UI --> Admin : Request rework remark
+    else Remark is valid
+        VM -> Repo : requestRework(complaintId, remark)
+        Repo -> Network : POST /api/v1/complaints/{id}/rework
+        Network -> API : Authenticated API request
+        API -> API : Verify ADMIN authorization
+        API -> DB : Update report (review_status = REWORK_REQUESTED,\nadmin_review_remark, reviewed_by_admin_id, reviewed_at)\n(status stays ASSIGNED_IN_PROGRESS;\nno status history change)
+        DB --> API : Rework recorded
+
+        API -> Notification : Notify currently assigned Technician
+        Notification -> DB : Insert notification
+        DB --> Notification : Notification saved
+        Notification --> API : Notification result
+
+        API --> Network : Rework requested
+        Network --> Repo : Success response
+        Repo --> VM : Rework confirmed
+        VM --> UI : Refresh complaint
+        UI --> Admin : Show rework requested\n(Technician can submit new report)
+    end
+
+else Close complaint (CLOSED)
     Admin -> UI : Enter closure remark
     UI -> VM : changeStatus(CLOSED, remark)
     VM -> VM : Validate non-empty remark
@@ -72,34 +102,37 @@ else Close complaint
 
     else Remark is valid
         VM -> Repo : updateComplaintStatus()
-        Repo -> Network : PATCH status request
+        Repo -> Network : PATCH /api/v1/complaints/{id}/status
         Network -> API : Authenticated API request
 
-        API -> API : Verify Admin authorization
+        API -> API : Verify ADMIN authorization
         API -> DB : Verify current status
         DB --> API : Validation result
 
         API -> DB : Update status to CLOSED
         API -> DB : Save closure remark
-        API -> DB : Insert status history
+        API -> DB : Insert COMPLAINT_STATUS_HISTORY
         DB --> API : Changes saved
 
-        API -> Notification : Notify Reporter
-        Notification -> DB : Insert notification
-        DB --> Notification : Notification saved
-        Notification --> API : Notification result
+        opt complaint.reporter_id IS NOT NULL
+            API -> Notification : Notify associated Reporter
+            Notification -> DB : Insert notification
+            DB --> Notification : Notification saved
+            Notification --> API : Notification result
+        end
 
         API --> Network : Status updated
         Network --> Repo : Success response
         Repo --> VM : Update confirmed
         VM --> UI : Refresh complaint
-        UI --> Admin : Show Closed status
+        UI --> Admin : Show CLOSED status
     end
 end
 
 note over Admin, DB
-  Completed and Closed are final statuses.
+  COMPLETED and CLOSED are final statuses.
   Reopening is not supported in v1.0.
+  Historical completion reports are preserved.
 end note
 
 @enduml

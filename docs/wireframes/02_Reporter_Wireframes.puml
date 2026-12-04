@@ -9,10 +9,13 @@
 
   +----------------------+----------------------+
   | Total Complaints     | Under Review         |
-  |         12           |          4           |
+  |         14           |          4           |
   +----------------------+----------------------+
   | In Progress          | Completed            |
   |          3           |          5           |
+  +----------------------+----------------------+
+  | Closed               |                      |
+  |          2           |                      |
   +----------------------+----------------------+
 
   <b>Quick Actions</b>
@@ -32,7 +35,7 @@
   +--------------------------------------+
 
   ==
-  [Home] [Complaints] [Drafts] [Notifications]
+  [Home] [Complaints] [Drafts] [Notifications] [Account]
 }
 @endsalt
 
@@ -44,6 +47,15 @@
 
   Complaint Title
   "                            "
+
+  Category (Required)
+  [ Select Category              v ]
+  ' Loaded via authenticated GET /api/v1/categories (cached locally for offline drafts):
+  ' Electrical Problems | Plumbing & Water | Furniture & Fixtures
+  ' Building & Structural | Cleaning & Sanitation | IT & Network
+  ' Mandatory for both submission and local drafts.
+  ' If offline before first category sync, creating/saving a new draft
+  ' is blocked with a clear message that internet is required to load categories.
 
   Description
   {+
@@ -75,23 +87,28 @@
   [ Search drafts...              ]
 
   [+ CREATE NEW DRAFT]
+  ' Scoped by authenticated Reporter userId (no cross-user visibility).
+  ' Existing drafts remain accessible offline even before first category sync.
+  ' Creating/saving a new draft offline requires previously cached categories.
 
   <b>Saved Drafts</b>
 
   +--------------------------------------+
   | Broken Classroom Light               |
+  | Category: Electrical Problems        |
   | Building A - Room 101                |
   | Last edited: 01 Dec 2026             |
   | [EDIT] [DELETE] [SUBMIT]             |
   +--------------------------------------+
   | Damaged Classroom Chair              |
+  | Category: Furniture & Fixtures       |
   | Building C - Room 201                |
   | Last edited: 30 Nov 2026             |
   | [EDIT] [DELETE] [SUBMIT]             |
   +--------------------------------------+
 
   ==
-  [Home] [Complaints] [Drafts] [Notifications]
+  [Home] [Complaints] [Drafts] [Notifications] [Account]
 }
 @endsalt
 
@@ -106,25 +123,32 @@
   Filter by Status
   [ All Statuses              v ]
 
+  Filter by Category
+  [ All Categories            v ]
+  ' Combined filtering: keyword, status, and category apply AND logic.
+
   +--------------------------------------+
   | Broken Classroom Light               |
+  | Category: Electrical Problems        |
   | Building A - Room 101                |
   | Under Review                         |
   | [ VIEW DETAILS ]                      |
   +--------------------------------------+
   | Water Leakage                        |
+  | Category: Plumbing & Water           |
   | Building B - Floor 2                 |
   | Assigned - In Progress               |
   | [ VIEW DETAILS ]                      |
   +--------------------------------------+
   | Broken Door Handle                   |
+  | Category: Furniture & Fixtures       |
   | Building C - Room 101                |
   | Completed                            |
   | [ VIEW DETAILS ]                      |
   +--------------------------------------+
 
   ==
-  [Home] [Complaints] [Drafts] [Notifications]
+  [Home] [Complaints] [Drafts] [Notifications] [Account]
 }
 @endsalt
 
@@ -135,6 +159,9 @@
   <b>COMPLAINT DETAILS</b>
 
   Complaint: Broken Classroom Light
+
+  Category
+  Electrical Problems
 
   Status
   [ UNDER REVIEW ]
@@ -178,6 +205,24 @@
   +--------------------------------------+
 
   ==
-  [Home] [Complaints] [Drafts] [Notifications]
+  [Home] [Complaints] [Drafts] [Notifications] [Account]
+}
+@endsalt
+
+@startsalt
+{
+  <b>CampusFix - Reporter</b>
+  ==
+  <b>ACCOUNT / SETTINGS</b>
+
+  Name: Ahmad
+  Email: ahmad@umy.ac.id
+  Role: REPORTER
+
+  ==
+  [             LOGOUT             ]
+
+  ==
+  [Home] [Complaints] [Drafts] [Notifications] [Account]
 }
 @endsalt
