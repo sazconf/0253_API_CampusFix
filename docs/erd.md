@@ -9,18 +9,18 @@ erDiagram
         string password_hash
         string role
         boolean is_active
-        datetime deleted_at
+        datetime deleted_at "NULL"
         datetime created_at
         datetime updated_at
     }
 
     AUTH_TOKENS {
         int id PK
-        int user_id FK
-        string token_hash UK
-        datetime expires_at
-        datetime revoked_at
-        datetime created_at
+        int user_id FK "NOT NULL"
+        string token_hash UK "NOT NULL"
+        datetime expires_at "NOT NULL"
+        datetime revoked_at "NULL"
+        datetime created_at "NOT NULL"
     }
 
     COMPLAINT_CATEGORIES {
@@ -36,31 +36,31 @@ erDiagram
         int created_by_admin_id FK "NULL"
         int category_id FK "NOT NULL"
         varchar_200 title "NOT NULL"
-        text description
+        text description "NOT NULL"
         varchar_200 location "NOT NULL"
-        string photo_path
-        string status
-        text admin_closure_remark
-        datetime created_at
-        datetime updated_at
+        string photo_path "NULL"
+        string status "NOT NULL"
+        text admin_closure_remark "NULL"
+        datetime created_at "NOT NULL"
+        datetime updated_at "NOT NULL"
     }
 
     ASSIGNMENTS {
         int id PK
         int complaint_id FK, UK "NOT NULL"
-        int technician_id FK
-        int assigned_by_admin_id FK
-        datetime assigned_at
+        int technician_id FK "NOT NULL"
+        int assigned_by_admin_id FK "NOT NULL"
+        datetime assigned_at "NOT NULL"
     }
 
     COMPLETION_REPORTS {
         int id PK
-        int complaint_id FK
-        int technician_id FK
-        string photo_path
-        text remark
-        datetime submitted_at
-        varchar_20 review_status "NOT NULL DEFAULT 'PENDING'"
+        int complaint_id FK "NOT NULL"
+        int technician_id FK "NOT NULL"
+        string photo_path "NOT NULL"
+        text remark "NOT NULL"
+        datetime submitted_at "NOT NULL"
+        varchar_20 review_status "NOT NULL, DEFAULT 'PENDING'"
         text review_remark "NULL"
         int reviewed_by_admin_id FK "NULL"
         datetime reviewed_at "NULL"
@@ -68,45 +68,49 @@ erDiagram
 
     NOTIFICATIONS {
         int id PK
-        int user_id FK
-        int complaint_id FK
+        int user_id FK "NOT NULL"
+        int complaint_id FK "NULL"
         varchar_150 title "NOT NULL"
-        text message
-        boolean is_read
-        datetime read_at
-        datetime created_at
+        text message "NOT NULL"
+        boolean is_read "NOT NULL"
+        datetime read_at "NULL"
+        datetime created_at "NOT NULL"
     }
 
     COMPLAINT_STATUS_HISTORY {
         int id PK
-        int complaint_id FK
-        int changed_by_user_id FK
-        string old_status
-        string new_status
-        text remark
-        datetime created_at
+        int complaint_id FK "NOT NULL"
+        int changed_by_user_id FK "NOT NULL"
+        string old_status "NULL"
+        string new_status "NOT NULL"
+        text remark "NULL"
+        datetime created_at "NOT NULL"
     }
 
-    USERS ||--o{ AUTH_TOKENS : holds
-    USERS |o--o{ COMPLAINTS : reports
-    USERS |o--o{ COMPLAINTS : creates_as_admin
-    USERS ||--o{ ASSIGNMENTS : receives
-    USERS ||--o{ ASSIGNMENTS : assigns
-    USERS ||--o{ COMPLETION_REPORTS : submits
-    USERS |o--o{ COMPLETION_REPORTS : reviews
-    USERS ||--o{ NOTIFICATIONS : receives
-    USERS ||--o{ COMPLAINT_STATUS_HISTORY : changes
-
+    USERS ||--o{ AUTH_TOKENS : holds_tokens
+    USERS |o--o{ COMPLAINTS : reports_complaint
+    USERS |o--o{ COMPLAINTS : creates_complaint_as_admin
     COMPLAINT_CATEGORIES ||--o{ COMPLAINTS : categorizes
-    COMPLAINTS ||--o{ ASSIGNMENTS : has
-    COMPLAINTS ||--o{ COMPLETION_REPORTS : has
-    COMPLAINTS |o--o{ NOTIFICATIONS : generates
-    COMPLAINTS ||--o{ COMPLAINT_STATUS_HISTORY : records
+    USERS ||--o{ ASSIGNMENTS : assigned_as_technician
+    USERS ||--o{ ASSIGNMENTS : assigns_technician
+    COMPLAINTS ||--o| ASSIGNMENTS : has_assignment
+    USERS ||--o{ COMPLETION_REPORTS : submits_report
+    USERS |o--o{ COMPLETION_REPORTS : reviews_report
+    COMPLAINTS ||--o{ COMPLETION_REPORTS : has_completion_reports
+    USERS ||--o{ NOTIFICATIONS : receives_notifications
+    COMPLAINTS |o--o{ NOTIFICATIONS : generates_notifications
+    USERS ||--o{ COMPLAINT_STATUS_HISTORY : changes_status
+    COMPLAINTS ||--o{ COMPLAINT_STATUS_HISTORY : records_status_history
 ```
+
+## Modeling Scope
+
+- Covers the eight server-side MySQL entities for CampusFix v1.0 (`USERS`, `AUTH_TOKENS`, `COMPLAINT_CATEGORIES`, `COMPLAINTS`, `ASSIGNMENTS`, `COMPLETION_REPORTS`, `NOTIFICATIONS`, `COMPLAINT_STATUS_HISTORY`).
+- `ComplaintDraft` is intentionally excluded because it resides in Android local SQLite storage, not in the MySQL database.
 
 ## Predefined Complaint Categories (Seeded in v1.0)
 
-`COMPLAINT_CATEGORIES` is populated via database seeding with six fixed categories (no category-management UI/API in v1.0):
+`COMPLAINT_CATEGORIES` is populated via database seeding with six fixed categories (no category-management UI or API in v1.0):
 
 1. **Electrical Problems** — Lights, switches, power outlets and electrical installations.
 2. **Plumbing & Water** — Leaking pipes, faucets, toilets, drainage and water supply.
@@ -115,33 +119,34 @@ erDiagram
 5. **Cleaning & Sanitation** — Dirty facilities, waste disposal and restroom cleanliness.
 6. **IT & Network** — Campus Wi-Fi, network connections, projectors and shared IT equipment.
 
-> **COMPLAINT_CATEGORIES Physical Schema (Approved v1.0):**
-> - `id`: Primary Key
-> - `name`: `VARCHAR(100)`, `UNIQUE`, `NOT NULL`
-> - `description`: `VARCHAR(255)`, `NOT NULL`
-> - `created_at`: `NOT NULL` timestamp (no `updated_at` column)
-> - `COMPLAINTS.category_id`: `NOT NULL` Foreign Key referencing `COMPLAINT_CATEGORIES.id` with `ON DELETE RESTRICT` (mandatory for both Reporter-created and Admin-created complaints; category records cannot be deleted while referenced).
-> - Categories remain predefined and cannot be managed through the application UI in v1.0.
->
-> **Approved v1.0 Database Constraints, Canonical Values & Deletion Policies:**
-> - **Canonical `USERS.role` values:** `REPORTER`, `ADMIN`, `TECHNICIAN`
-> - **Canonical `COMPLAINTS.status` values:** `UNDER_REVIEW`, `ASSIGNED_IN_PROGRESS`, `COMPLETED`, `CLOSED`
-> - **Canonical `COMPLETION_REPORTS.review_status` values:** `PENDING` (default), `APPROVED`, `REWORK_REQUESTED`
-> - **Finalized Column Lengths:** `USERS.name` `VARCHAR(150)`, `USERS.email` `VARCHAR(191)` (`UNIQUE` permanently reserved; no email reuse after soft deletion), `COMPLAINTS.title` `VARCHAR(200)`, `COMPLAINTS.location` `VARCHAR(200)`, `NOTIFICATIONS.title` `VARCHAR(150)`.
-> - **Foreign Key `ON DELETE` rules:**
->   - `COMPLAINT_CATEGORIES` → `COMPLAINTS.category_id`: `RESTRICT`
->   - `USERS` (Reporter) → `COMPLAINTS.reporter_id`: `SET NULL`
->   - `USERS` (Admin creator) → `COMPLAINTS.created_by_admin_id`: `RESTRICT`
->   - `USERS` → `ASSIGNMENTS` (`technician_id`, `assigned_by_admin_id`): `RESTRICT`
->   - `USERS` → `COMPLETION_REPORTS` (`technician_id`, `reviewed_by_admin_id`): `RESTRICT`
->   - `USERS` → `COMPLAINT_STATUS_HISTORY.changed_by_user_id`: `RESTRICT`
->   - `COMPLAINTS` → `ASSIGNMENTS.complaint_id`: `CASCADE`
->   - `COMPLAINTS` → `COMPLETION_REPORTS.complaint_id`: `CASCADE`
->   - `COMPLAINTS` → `COMPLAINT_STATUS_HISTORY.complaint_id`: `CASCADE`
->   - `COMPLAINTS` → `NOTIFICATIONS.complaint_id`: `CASCADE`
->   - `USERS` → `NOTIFICATIONS.user_id`: `CASCADE`
->   - `USERS` → `AUTH_TOKENS.user_id`: `CASCADE`
-> - **Lifecycle, Concurrency & Cleanup Rules:** Users are soft-deleted (`deleted_at` timestamp; email remains permanently reserved). Complaints are hard-deleted by Admin after confirmation, cascading dependent records and removing complaint-linked image files. Assignment and reassignment operations use database transactions and locking/validation to enforce at most one active assignment per complaint.
-> - **Authentication Tokens (`AUTH_TOKENS`):** Stores hashed 7-day opaque refresh tokens (`token_hash` unique), expiration, and `revoked_at` (supports multiple active sessions, refresh rotation, logout revocation, and deactivation revocation).
-> - **Notifications (`NOTIFICATIONS`):** Includes nullable `read_at` timestamp (`is_read` boolean + `read_at`).
-> - **Indexes Required:** Index all foreign keys, `COMPLAINTS.status`, `COMPLAINTS.category_id`, `COMPLAINTS.reporter_id`, and frequently searched fields (see `docs/CAMPUSFIX_SRS_BASELINE.md` Data Dictionary).
+## Canonical Values
+
+- **`USERS.role`:** `REPORTER`, `ADMIN`, `TECHNICIAN`
+- **`COMPLAINTS.status`:** `UNDER_REVIEW`, `ASSIGNED_IN_PROGRESS`, `COMPLETED`, `CLOSED`
+- **`COMPLETION_REPORTS.review_status`:** `PENDING` (default), `APPROVED`, `REWORK_REQUESTED`
+
+## Key, Uniqueness, and Foreign Key Deletion Constraints
+
+- **Uniqueness & Reservation Rules:**
+  - `USERS.email` is `UNIQUE` and remains permanently reserved after soft deletion (`deleted_at` set; no email reuse).
+  - `AUTH_TOKENS.token_hash` is `UNIQUE`.
+  - `COMPLAINT_CATEGORIES.name` is `UNIQUE`.
+  - `ASSIGNMENTS.complaint_id` is `UNIQUE`, enforcing at most one assignment record per complaint (`COMPLAINTS 1 → 0..1 ASSIGNMENTS`).
+- **Foreign Key `ON DELETE` Rules:**
+  - `COMPLAINT_CATEGORIES.id` → `COMPLAINTS.category_id` (`NOT NULL`): `ON DELETE RESTRICT`
+  - `USERS.id` → `COMPLAINTS.reporter_id` (`NULL`): `ON DELETE SET NULL`
+  - `USERS.id` → `COMPLAINTS.created_by_admin_id` (`NULL`): `ON DELETE RESTRICT`
+  - `USERS.id` → `ASSIGNMENTS.technician_id` (`NOT NULL`): `ON DELETE RESTRICT`
+  - `USERS.id` → `ASSIGNMENTS.assigned_by_admin_id` (`NOT NULL`): `ON DELETE RESTRICT`
+  - `USERS.id` → `COMPLETION_REPORTS.technician_id` (`NOT NULL`): `ON DELETE RESTRICT`
+  - `USERS.id` → `COMPLETION_REPORTS.reviewed_by_admin_id` (`NULL`): `ON DELETE RESTRICT`
+  - `USERS.id` → `COMPLAINT_STATUS_HISTORY.changed_by_user_id` (`NOT NULL`): `ON DELETE RESTRICT`
+  - `COMPLAINTS.id` → `ASSIGNMENTS.complaint_id` (`NOT NULL`, `UNIQUE`): `ON DELETE CASCADE`
+  - `COMPLAINTS.id` → `COMPLETION_REPORTS.complaint_id` (`NOT NULL`): `ON DELETE CASCADE`
+  - `COMPLAINTS.id` → `COMPLAINT_STATUS_HISTORY.complaint_id` (`NOT NULL`): `ON DELETE CASCADE`
+  - `COMPLAINTS.id` → `NOTIFICATIONS.complaint_id` (`NULL`): `ON DELETE CASCADE`
+  - `USERS.id` → `NOTIFICATIONS.user_id` (`NOT NULL`): `ON DELETE CASCADE`
+  - `USERS.id` → `AUTH_TOKENS.user_id`: `ON DELETE CASCADE`
+- **Lifecycle Summary:**
+  - Users are soft-deleted (`deleted_at`); audit and creator references remain protected by `ON DELETE RESTRICT` (except `COMPLAINTS.reporter_id`, which uses `ON DELETE SET NULL`).
+  - Complaints are hard-deleted by Admin after confirmation, cascading dependent records in `ASSIGNMENTS`, `COMPLETION_REPORTS`, `COMPLAINT_STATUS_HISTORY`, and `NOTIFICATIONS` and removing complaint-linked image files.
