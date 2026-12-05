@@ -1,0 +1,61 @@
+@startuml CampusFix_Dashboard_Sequence
+
+title CampusFix - Role-Specific Dashboard Sequence Diagram
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "User\n(REPORTER / ADMIN / TECHNICIAN)" as User
+
+boundary "Dashboard Screen\n(Jetpack Compose)" as UI
+control "DashboardViewModel" as VM
+control "DashboardRepository" as Repo
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+database "MySQL Database" as DB
+
+User -> UI : Open role dashboard (or refresh)
+UI -> VM : loadDashboard()
+VM -> Repo : getDashboardSummary()
+
+Repo -> Network : Authenticated GET /api/v1/dashboard
+Network -> API : GET /api/v1/dashboard\n(Bearer JWT)
+
+API -> API : Validate JWT access token
+API -> DB : Verify user active and not soft-deleted\n(is_active = 1 AND deleted_at IS NULL)
+
+alt Invalid/expired JWT or inactive/soft-deleted account
+    DB --> API : Authentication / account status failed
+    API --> Network : HTTP 401 / 403 - Unauthorized or account unavailable
+    Network --> Repo : Error response
+    Repo --> VM : Dashboard load failed
+    VM --> UI : Display error or prompt re-authentication
+    UI --> User : Show error message
+
+else Authenticated active user
+    DB --> API : Authenticated user ID and canonical role
+
+    alt Role == REPORTER
+        API -> DB : Query own complaint counts\n(Total, UNDER_REVIEW, ASSIGNED_IN_PROGRESS,\nCOMPLETED, CLOSED) + recent own complaints\nWHERE reporter_id = authenticatedUserId
+        DB --> API : Reporter dashboard summary
+
+    else Role == ADMIN
+        API -> DB : Query system-wide complaint counts by status,\ntotal active/non-deleted users,\nand recent complaints
+        DB --> API : Admin dashboard summary
+
+    else Role == TECHNICIAN
+        API -> DB : Query assigned task counts via\nASSIGNMENTS.technician_id = authenticatedUserId,\nin-progress/report counts, and recent tasks
+        DB --> API : Technician dashboard summary
+    end
+
+    API --> Network : HTTP 200 - Dashboard JSON summary
+    Network --> Repo : Dashboard data
+    Repo --> VM : Dashboard summary
+    VM --> UI : Render role-specific cards and recent items
+    UI --> User : Display dashboard
+end
+
+@enduml

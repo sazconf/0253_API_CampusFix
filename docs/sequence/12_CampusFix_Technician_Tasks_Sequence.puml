@@ -1,0 +1,104 @@
+@startuml CampusFix_Technician_Tasks_Sequence
+
+title CampusFix - Technician Assigned Tasks and Task Details Sequence Diagram
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor Technician
+
+boundary "Technician Tasks Screen\n(Jetpack Compose)" as UI
+control "TechnicianTaskViewModel" as VM
+control "TaskRepository" as Repo
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+database "MySQL Database" as DB
+collections "Private Image Storage" as Storage
+
+== View and Search Assigned Tasks ==
+
+Technician -> UI : Open Assigned Tasks (or enter keyword search)
+UI -> VM : loadAssignedTasks(keyword)
+VM -> Repo : getAssignedTasks(keyword)
+Repo -> Network : GET /api/v1/technician/tasks?keyword=\n(Bearer JWT)
+Network -> API : Authenticated assigned-tasks request
+
+API -> API : Validate Bearer JWT and verify TECHNICIAN role
+API -> DB : Verify user is_active = 1 AND deleted_at IS NULL
+
+alt Unauthorized, inactive, or non-Technician caller
+    DB --> API : Authorization failed
+    API --> Network : HTTP 401 / 403 - Forbidden
+    Network --> Repo : Error
+    Repo --> VM : Load failed
+    VM --> UI : Display error
+    UI --> Technician : Show error message
+else Authorized Technician
+    API -> DB : SELECT complaints JOIN ASSIGNMENTS\nJOIN COMPLAINT_CATEGORIES\nWHERE ASSIGNMENTS.technician_id = authenticatedUserId\nAND optional keyword filter
+    note right of UI
+      Technician UI provides keyword search only;
+      category filtering is excluded in v2.0.
+    end note
+    DB --> API : Currently assigned tasks
+    API --> Network : HTTP 200 - Assigned tasks list
+    Network --> Repo : Tasks
+    Repo --> VM : Tasks
+    VM --> UI : Display assigned tasks
+    UI --> Technician : Show assigned tasks
+end
+
+== View Task Details, Original Photo, and Prior Reports ==
+
+Technician -> UI : Select assigned task
+UI -> VM : loadTaskDetails(complaintId)
+VM -> Repo : getTaskDetails(complaintId)
+Repo -> Network : GET /api/v1/complaints/{id} (Bearer JWT)
+Network -> API : Authenticated task-detail request
+
+API -> API : Validate Bearer JWT and verify TECHNICIAN role
+API -> DB : Retrieve complaint, category name, and ASSIGNMENTS\nWHERE complaint_id = {id}\nAND ASSIGNMENTS.technician_id = authenticatedUserId
+
+alt Complaint not found or not currently assigned to Technician
+    DB --> API : Missing or assignment mismatch
+    API --> Network : HTTP 403 / 404 - Forbidden or not found
+    Network --> Repo : Access denied / missing
+    Repo --> VM : Error
+    VM --> UI : Display error
+    UI --> Technician : Show error message
+
+else Assigned task confirmed
+    DB --> API : Complaint details, category name,\nassigned_at timestamp, and current status
+    API --> Network : HTTP 200 - Task details
+    Network --> Repo : Task details
+    Repo --> VM : Task details
+
+    opt Complaint has original Reporter photo
+        VM -> Repo : getComplaintPhoto(complaintId)
+        Repo -> Network : GET /api/v1/complaints/{id}/photo (Bearer JWT)
+        Network -> API : Authenticated photo request
+        API -> DB : Verify current TECHNICIAN assignment and photo_path
+        DB --> API : Photo path
+        API -> Storage : Read private complaint photo file
+        Storage --> API : Image bytes
+        API --> Network : HTTP 200 - Stream original photo
+        Network --> Repo : Photo stream
+        Repo --> VM : Original photo
+    end
+
+    VM -> Repo : getCompletionReports(complaintId)
+    Repo -> Network : GET /api/v1/complaints/{id}/completion-reports\n(Bearer JWT)
+    Network -> API : Authenticated report history request
+    API -> DB : Verify current assignment and SELECT COMPLETION_REPORTS\n(review_status, review_remark, remark, submitted_at)
+    DB --> API : Historical reports (including any REWORK_REQUESTED remark)
+    API --> Network : HTTP 200 - Completion reports
+    Network --> Repo : Reports
+    Repo --> VM : Prior reports / rework remarks
+
+    VM --> UI : Render task details, category, photo, and rework remarks
+    UI --> Technician : Display task details
+end
+
+@enduml

@@ -1,0 +1,191 @@
+@startuml CampusFix_Admin_User_Management_Sequence
+
+title CampusFix - Admin User Account Management Sequence Diagram
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor Administrator as Admin
+
+boundary "Admin User Management Screen\n(Jetpack Compose)" as UI
+control "UserManagementViewModel" as VM
+control "UserRepository" as Repo
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+database "MySQL Database" as DB
+
+note over Admin, DB
+  Admin accounts are provisioned outside the application through
+  controlled database seeding or deployment (no Admin registration
+  screen). Normal user-management operations apply to REPORTER
+  and TECHNICIAN accounts only and reject ADMIN creation/promotion.
+end note
+
+== List, Search, Filter, and View User Accounts ==
+
+Admin -> UI : Open User Management
+UI -> VM : loadUsers(keyword, role)
+VM -> Repo : getUsers(keyword, role)
+Repo -> Network : GET /api/v1/users?keyword=&role=\n(Bearer JWT)
+Network -> API : Authenticated user list request
+
+API -> API : Validate Bearer JWT, active status, and ADMIN role
+
+alt Unauthorized or non-Admin caller
+    API --> Network : HTTP 401 / 403 - Forbidden
+    Network --> Repo : Error
+    Repo --> VM : Load failed
+    VM --> UI : Display authorization error
+    UI --> Admin : Show error message
+else Authorized Admin
+    API -> DB : SELECT non-deleted REPORTER / TECHNICIAN users\nwith keyword and role filters
+    DB --> API : Matching user accounts
+    API --> Network : HTTP 200 - User list
+    Network --> Repo : Users
+    Repo --> VM : Users
+    VM --> UI : Display user list
+    UI --> Admin : Show users
+
+    opt View specific user details
+        Admin -> UI : Select user
+        UI -> VM : loadUser(userId)
+        VM -> Repo : getUser(userId)
+        Repo -> Network : GET /api/v1/users/{id} (Bearer JWT)
+        Network -> API : Authenticated user detail request
+        API -> DB : SELECT user WHERE id = {id} AND deleted_at IS NULL
+        alt User not found
+            DB --> API : Not found
+            API --> Network : HTTP 404 - User not found
+            Network --> Repo : Error
+            Repo --> VM : Error
+            VM --> UI : Display error
+            UI --> Admin : Show user not found
+        else User found
+            DB --> API : User profile details
+            API --> Network : HTTP 200 - User details
+            Network --> Repo : User data
+            Repo --> VM : User data
+            VM --> UI : Display user details
+            UI --> Admin : Show user details
+        end
+    end
+end
+
+== Create Technician or Reporter Account ==
+
+Admin -> UI : Tap Create User and enter name, email,\npassword, and role (TECHNICIAN or REPORTER)
+UI -> VM : createUser(userData)
+VM -> Repo : createUser(userData)
+Repo -> Network : POST /api/v1/users (Bearer JWT + userData)
+Network -> API : Authenticated user creation request
+
+API -> API : Validate Bearer JWT, ADMIN role, and input fields
+
+alt Requested role is ADMIN
+    API --> Network : HTTP 403 / 422 - Cannot create ADMIN via API
+    Network --> Repo : Rejected
+    Repo --> VM : Error
+    VM --> UI : Display role restriction error
+    UI --> Admin : Show rejection message
+else Validation fails
+    API --> Network : HTTP 422 - Validation error
+    Network --> Repo : Error
+    Repo --> VM : Error
+    VM --> UI : Display validation errors
+    UI --> Admin : Show failure message
+else Valid role (TECHNICIAN or REPORTER)
+    API -> DB : Check USERS.email uniqueness\n(including soft-deleted reserved emails)
+    alt Email already registered or reserved
+        DB --> API : Duplicate email conflict
+        API --> Network : HTTP 409 - Email already exists or reserved
+        Network --> Repo : Conflict error
+        Repo --> VM : Creation failed
+        VM --> UI : Display email conflict error
+        UI --> Admin : Show email unavailable
+    else Email available
+        API -> API : Hash password securely
+        API -> DB : INSERT USERS (name, email, password_hash,\nrole = TECHNICIAN/REPORTER, is_active = 1)
+        DB --> API : User account created
+        API --> Network : HTTP 201 - Account created
+        Network --> Repo : Success
+        Repo --> VM : User created
+        VM --> UI : Refresh user list
+        UI --> Admin : Show creation success
+    end
+end
+
+== Edit User, Switch Role, and Disable / Reactivate ==
+
+Admin -> UI : Edit profile, switch role (REPORTER <-> TECHNICIAN),\nor toggle Disable / Activate
+UI -> VM : updateUser(userId, patchData)
+VM -> Repo : updateUser(userId, patchData)
+Repo -> Network : PATCH /api/v1/users/{id} (Bearer JWT + patchData)
+Network -> API : Authenticated user update request
+
+API -> API : Validate Bearer JWT and ADMIN role
+API -> DB : SELECT target user WHERE id = {id} AND deleted_at IS NULL
+
+alt User not found
+    DB --> API : Not found
+    API --> Network : HTTP 404 - User not found
+    Network --> Repo : Error
+    Repo --> VM : Update failed
+    VM --> UI : Display error
+    UI --> Admin : Show not found message
+else Attempt to assign ADMIN or modify an ADMIN account
+    DB --> API : Target/role violation
+    API --> Network : HTTP 403 / 422 - Admin role modification rejected
+    Network --> Repo : Rejected
+    Repo --> VM : Update failed
+    VM --> UI : Display role restriction error
+    UI --> Admin : Show rejection message
+else Valid update (REPORTER / TECHNICIAN)
+    API -> DB : Begin transaction\nUPDATE USERS (name, role, is_active, updated_at)
+    opt Account deactivated (is_active = false)
+        API -> DB : UPDATE AUTH_TOKENS SET revoked_at = NOW()\nWHERE user_id = {id} AND revoked_at IS NULL
+    end
+    API -> DB : Commit transaction
+    DB --> API : User updated
+    API --> Network : HTTP 200 - User updated
+    Network --> Repo : Success
+    Repo --> VM : Update confirmed
+    VM --> UI : Refresh user list
+    UI --> Admin : Show updated user
+end
+
+== Soft Delete User Account ==
+
+Admin -> UI : Select Delete User and confirm
+UI -> VM : deleteUser(userId)
+VM -> Repo : deleteUser(userId)
+Repo -> Network : DELETE /api/v1/users/{id} (Bearer JWT)
+Network -> API : Authenticated soft-delete request
+
+API -> API : Validate Bearer JWT and ADMIN role
+API -> DB : SELECT target user WHERE id = {id} AND deleted_at IS NULL
+
+alt User not found or target is ADMIN
+    DB --> API : Missing or protected ADMIN account
+    API --> Network : HTTP 404 / 403 - Cannot delete user
+    Network --> Repo : Delete rejected
+    Repo --> VM : Error
+    VM --> UI : Display error
+    UI --> Admin : Show error message
+else Valid soft delete (REPORTER or TECHNICIAN)
+    API -> DB : Begin transaction\nUPDATE USERS SET deleted_at = NOW(), is_active = 0\nWHERE id = {id}\nUPDATE AUTH_TOKENS SET revoked_at = NOW()\nWHERE user_id = {id} AND revoked_at IS NULL\nCommit transaction
+    note right of DB
+      USERS.email remains UNIQUE and
+      permanently reserved (no reuse).
+    end note
+    DB --> API : User soft-deleted and sessions revoked
+    API --> Network : HTTP 200 - User soft-deleted
+    Network --> Repo : Success
+    Repo --> VM : Deleted
+    VM --> UI : Refresh user list
+    UI --> Admin : Show soft-delete confirmation
+end
+
+@enduml

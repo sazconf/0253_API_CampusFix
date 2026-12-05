@@ -1,0 +1,150 @@
+@startuml CampusFix_Reporter_Complaint_Tracking_Sequence
+
+title CampusFix - Reporter Complaint Tracking and Details Sequence Diagram
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor Reporter
+
+boundary "Reporter Complaints Screen\n(Jetpack Compose)" as UI
+control "ComplaintViewModel" as VM
+control "ComplaintRepository" as Repo
+entity "Retrofit / OkHttp" as Network
+control "PHP REST API" as API
+database "MySQL Database" as DB
+collections "Private Image Storage" as Storage
+
+== List, Search, and Filter Own Complaints ==
+
+Reporter -> UI : Open My Complaints
+UI -> VM : loadCategoriesAndComplaints(keyword, status, categoryId)
+VM -> Repo : getCategories()
+Repo -> Network : GET /api/v1/categories (Bearer JWT)
+Network -> API : Authenticated category request
+API -> DB : Retrieve 6 predefined categories
+DB --> API : Categories (id, name, description)
+API --> Network : HTTP 200 - Categories
+Network --> Repo : Categories (cached locally)
+Repo --> VM : Categories
+
+VM -> Repo : getOwnComplaints(keyword, status, categoryId)
+Repo -> Network : GET /api/v1/complaints?keyword=&status=&category_id=\n(Bearer JWT)
+Network -> API : Authenticated complaint list request
+
+API -> API : Validate Bearer JWT and verify REPORTER role
+API -> DB : Verify user is_active = 1 AND deleted_at IS NULL
+
+alt Unauthorized or inactive account
+    DB --> API : Authorization failed
+    API --> Network : HTTP 401 / 403 - Error response
+    Network --> Repo : Error
+    Repo --> VM : Load failed
+    VM --> UI : Display error
+    UI --> Reporter : Show error message
+else Authorized Reporter
+    API -> DB : SELECT complaints JOIN COMPLAINT_CATEGORIES\nWHERE reporter_id = authenticatedUserId\nAND combined filters (keyword, status, category_id)
+    DB --> API : Matching own complaints
+    API --> Network : HTTP 200 - Own complaint list
+    Network --> Repo : Complaint list
+    Repo --> VM : Own complaints
+    VM --> UI : Display filtered complaints
+    UI --> Reporter : Show own complaints
+end
+
+== View Complaint Details, Status, and Assigned Technician ==
+
+Reporter -> UI : Select complaint
+UI -> VM : loadComplaintDetails(complaintId)
+VM -> Repo : getComplaintDetails(complaintId)
+Repo -> Network : GET /api/v1/complaints/{id} (Bearer JWT)
+Network -> API : Authenticated detail request
+
+API -> API : Validate Bearer JWT and verify REPORTER role
+API -> DB : Retrieve complaint, category, and current\nASSIGNMENTS + assigned Technician\nWHERE id = {id} AND reporter_id = authenticatedUserId
+
+alt Complaint not found or belongs to another user
+    DB --> API : Not found / ownership mismatch
+    API --> Network : HTTP 403 / 404 - Error response
+    Network --> Repo : Access denied or missing
+    Repo --> VM : Error
+    VM --> UI : Display error
+    UI --> Reporter : Show not found / access error
+
+else Owned complaint found
+    DB --> API : Complaint details, canonical status,\ncategory name, admin_closure_remark (if CLOSED),\nand current assigned Technician (if assigned)
+    API --> Network : HTTP 200 - Complaint details
+    Network --> Repo : Details
+    Repo --> VM : Complaint details
+
+    VM -> Repo : getStatusHistory(complaintId)
+    Repo -> Network : GET /api/v1/complaints/{id}/history (Bearer JWT)
+    Network -> API : Request status history
+    API -> DB : Verify ownership and SELECT COMPLAINT_STATUS_HISTORY\n(old_status, new_status, remark, created_at)
+    DB --> API : Status history entries
+    API --> Network : HTTP 200 - Status history
+    Network --> Repo : Status history
+    Repo --> VM : Status history
+
+    opt Complaint has attached photo
+        VM -> Repo : getComplaintPhoto(complaintId)
+        Repo -> Network : GET /api/v1/complaints/{id}/photo (Bearer JWT)
+        Network -> API : Authenticated photo request
+        API -> DB : Verify REPORTER ownership and photo_path
+        DB --> API : Photo path
+        API -> Storage : Read private complaint image file
+        Storage --> API : Image bytes
+        API --> Network : HTTP 200 - Stream image
+        Network --> Repo : Photo stream
+        Repo --> VM : Photo
+    end
+
+    VM --> UI : Render details, status, history, Technician, and photo
+    UI --> Reporter : Display complaint details
+end
+
+== View Completion Reports ==
+
+Reporter -> UI : View completion report section
+UI -> VM : loadCompletionReports(complaintId)
+VM -> Repo : getCompletionReports(complaintId)
+Repo -> Network : GET /api/v1/complaints/{id}/completion-reports\n(Bearer JWT)
+Network -> API : Authenticated report list request
+
+API -> API : Validate Bearer JWT and verify REPORTER ownership
+API -> DB : SELECT COMPLETION_REPORTS\nWHERE complaint_id = {id}\n(photo_path, remark, submitted_at, review_status, review_remark)
+
+alt No reports or unauthorized
+    DB --> API : Empty list / forbidden
+    API --> Network : HTTP 200 ([]) or HTTP 403 / 404
+    Network --> Repo : Result
+    Repo --> VM : Empty / error
+    VM --> UI : Show "Not available yet" or error
+    UI --> Reporter : Display report status
+else Completion report(s) found
+    DB --> API : Historical completion reports
+    API --> Network : HTTP 200 - Completion reports
+    Network --> Repo : Report list
+    Repo --> VM : Reports
+
+    opt Load completion photo
+        VM -> Repo : getCompletionPhoto(reportId)
+        Repo -> Network : GET /api/v1/completion-reports/{id}/photo (Bearer JWT)
+        Network -> API : Authenticated photo request
+        API -> DB : Verify REPORTER ownership of parent complaint
+        DB --> API : Photo path
+        API -> Storage : Read private completion image file
+        Storage --> API : Image bytes
+        API --> Network : HTTP 200 - Stream completion photo
+        Network --> Repo : Photo stream
+        Repo --> VM : Completion photo
+    end
+
+    VM --> UI : Display completion reports and photo
+    UI --> Reporter : Show completion evidence
+end
+
+@enduml
