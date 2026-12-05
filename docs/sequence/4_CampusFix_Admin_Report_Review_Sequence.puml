@@ -76,7 +76,7 @@ else Request Rework
         Repo -> Network : POST /api/v1/complaints/{id}/rework
         Network -> API : Authenticated API request
         API -> API : Verify ADMIN authorization
-        API -> DB : Update report (review_status = REWORK_REQUESTED,\nadmin_review_remark, reviewed_by_admin_id, reviewed_at)\n(status stays ASSIGNED_IN_PROGRESS;\nno status history change)
+        API -> DB : Update report (review_status = REWORK_REQUESTED,\nreview_remark, reviewed_by_admin_id, reviewed_at)\n(status stays ASSIGNED_IN_PROGRESS;\nno status history change)
         DB --> API : Rework recorded
 
         API -> Notification : Notify currently assigned Technician

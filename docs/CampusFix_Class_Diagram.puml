@@ -15,8 +15,8 @@ skinparam packageStyle rectangle
 ' =========================
 
 enum UserRole {
-    ADMIN
     REPORTER
+    ADMIN
     TECHNICIAN
 }
 
@@ -25,6 +25,12 @@ enum ComplaintStatus {
     ASSIGNED_IN_PROGRESS
     COMPLETED
     CLOSED
+}
+
+enum ReviewStatus {
+    PENDING
+    APPROVED
+    REWORK_REQUESTED
 }
 
 ' =========================
@@ -89,8 +95,6 @@ package "Complaint Management" {
         +technicianId: int
         +assignedByAdminId: int
         +assignedAt: datetime
-        +endedAt: datetime [nullable]
-        +isActive: boolean
     }
 
     class CompletionReport {
@@ -100,8 +104,8 @@ package "Complaint Management" {
         +photoPath: string
         +remark: text
         +submittedAt: datetime
-        +reviewStatus: string
-        +adminReviewRemark: text [nullable]
+        +reviewStatus: ReviewStatus
+        +reviewRemark: text [nullable]
         +reviewedByAdminId: int [nullable]
         +reviewedAt: datetime [nullable]
     }
@@ -110,10 +114,10 @@ package "Complaint Management" {
         +id: int
         +complaintId: int
         +changedByUserId: int
-        +previousStatus: ComplaintStatus [nullable]
+        +oldStatus: ComplaintStatus [nullable]
         +newStatus: ComplaintStatus
         +remark: text [nullable]
-        +changedAt: datetime
+        +createdAt: datetime
     }
 }
 
@@ -165,12 +169,12 @@ package "Android Local Storage" {
 ' RELATIONSHIPS
 ' =========================
 
-User "1" -- "0..*" AuthToken : sessions
+User "1" -- "0..*" AuthToken : authTokens
 User "0..1" <-- "0..*" Complaint : reporter
 User "0..1" <-- "0..*" Complaint : createdByAdmin
 ComplaintCategory "1" <-- "0..*" Complaint : category
 
-Complaint "1" -- "0..*" Assignment : assignments
+Complaint "1" -- "0..1" Assignment : currentAssignment
 
 User "1" <-- "0..*" Assignment : technician
 User "1" <-- "0..*" Assignment : assignedByAdmin
@@ -191,6 +195,7 @@ Complaint "0..1" <-- "0..*" Notification : relatedTo
 
 User ..> UserRole
 Complaint ..> ComplaintStatus
+CompletionReport ..> ReviewStatus
 
 note right of User
   Admin accounts are provisioned outside the application via
@@ -204,15 +209,18 @@ note right of User
 end note
 
 note right of Assignment
-  Historical assignments are retained.
-  DB transactions and locking/validation enforce
-  at most one active assignment per complaint.
+  At most one current Assignment record per Complaint
+  (enforced by UNIQUE complaintId and DB transaction locking).
+  First assignment creates the record; reassignment updates
+  technicianId, assignedByAdminId, and assignedAt in place
+  without creating separate historical Assignment records,
+  and notifies both the new and previous Technicians.
 end note
 
 note right of CompletionReport
   Photo (JPEG/PNG/WebP, max 5 MB) and remark are mandatory.
   reviewStatus: PENDING (default), APPROVED, REWORK_REQUESTED.
-  Rework requires adminReviewRemark, records reviewing Admin & timestamp,
+  Rework requires reviewRemark, records reviewing Admin & timestamp,
   notifies assigned Technician, and keeps complaint ASSIGNED_IN_PROGRESS.
   Multiple completion reports per complaint are allowed and historical
   reports are preserved. Submitted by the assigned Technician.
@@ -251,8 +259,9 @@ note bottom of ComplaintDraft
 end note
 
 note bottom of Complaint
-  Reporter is optional for
-  Admin-created complaints.
+  reporterId and createdByAdminId are optional,
+  but exactly one must be populated per complaint
+  (never both populated and never both empty).
 end note
 
 @enduml

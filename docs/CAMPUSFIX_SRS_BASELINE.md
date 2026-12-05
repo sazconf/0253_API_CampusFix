@@ -37,11 +37,11 @@ Version 1.0 consists of:
 In a university environment such as UMY, campus facility issues (electrical faults, plumbing leaks, damaged classroom furniture, structural defects, sanitation needs, and shared IT/network failures) occur daily across multiple buildings and rooms `[Assumption]`. Without a centralized digital workflow:
 
 1. Facility issues reported informally lack standardized categorization, clear location details, and photographic evidence.
-2. Administrators lack a unified queue to track complaint status, assign technicians, preserve assignment history, and verify completed repairs.
+2. Administrators lack a unified queue to track complaint status, assign technicians, record status transitions, and verify completed repairs.
 3. Technicians lack a dedicated view of their active maintenance tasks and a structured way to submit photographic completion evidence.
 4. Reporters have no transparent way to draft complaints offline when campus connectivity is unavailable or track repair progress from submission to resolution.
 
-CampusFix addresses these gaps with a role-scoped, auditable workflow covering offline-capable complaint drafting, structured complaint intake, technician assignment history, evidence-based completion reporting with Admin review/rework, status audit history, and in-app notifications.
+CampusFix addresses these gaps with a role-scoped, auditable workflow covering offline-capable complaint drafting, structured complaint intake, technician assignment tracking, evidence-based completion reporting with Admin review/rework, status audit history, and in-app notifications.
 
 ---
 
@@ -50,7 +50,7 @@ CampusFix addresses these gaps with a role-scoped, auditable workflow covering o
 1. Enable **Reporters** to register publicly, compose complaint drafts offline (once categories are cached), submit categorized facility complaints with manual location and optional photos, and track resolution progress `[Approved]`.
 2. Enable **Admins** to manage Reporter and Technician accounts (without allowing UI/API Admin creation or promotion), manage all complaints (including full remote CRUDS), assign/reassign active Technicians, review completion evidence, request rework, and transition complaints to final states `[Approved]`.
 3. Enable **Technicians** to view only their currently assigned active tasks and submit mandatory photographic and written completion evidence `[Approved]`.
-4. Maintain an immutable status-change audit trail (`COMPLAINT_STATUS_HISTORY`), assignment history (`ASSIGNMENTS`), and historical completion reports (`COMPLETION_REPORTS`) `[Approved]`.
+4. Maintain an immutable status-change audit trail (`COMPLAINT_STATUS_HISTORY`) and historical completion reports (`COMPLETION_REPORTS`), while maintaining one current assignment record (`ASSIGNMENTS`) per complaint `[Approved]`.
 5. Deliver a clean, maintainable local XAMPP + LAN Android demonstration system compliant with course/lecturer technical expectations `[Approved]`.
 
 ---
@@ -64,7 +64,7 @@ CampusFix addresses these gaps with a role-scoped, auditable workflow covering o
 - Six predefined, seeded complaint categories (`COMPLAINT_CATEGORIES`) retrieved via `GET /api/v1/categories` and cached locally on Android `[Approved]`.
 - Offline SQLite `ComplaintDraft` management (full local CRUDS) with mandatory category selection `[Approved]`.
 - Remote MySQL `Complaint` management (Reporter submission & own-complaint viewing/filtering; full Admin CRUDS including creating complaints without a Reporter) `[Approved]`.
-- Technician assignment & reassignment preserving history with at most one active assignment per complaint `[Approved]`.
+- Technician assignment & reassignment maintaining one current assignment record per complaint (`ASSIGNMENTS.complaint_id` `UNIQUE`; reassignment updates that record in place while preserving status history and completion reports) `[Approved]`.
 - Technician completion report submission (mandatory photo + remark, multiple reports allowed) and Admin review (Approve → `COMPLETED`, Close → `CLOSED` with remark, or Request Rework → stays `ASSIGNED_IN_PROGRESS`) `[Approved]`.
 - In-app notifications fetched on screen entry or manual refresh `[Approved]`.
 - Role-specific, database-backed dashboard summaries `[Approved]`.
@@ -103,7 +103,7 @@ Each functional requirement specifies the **Role(s)** authorized to trigger or b
 | **FR-002** | `REPORTER`, `ADMIN`, `TECHNICIAN` | **User Login:** The system shall authenticate users via email and password (`POST /api/v1/auth/login`), verify the password hash, verify `is_active = true` and `deleted_at IS NULL`, reject inactive or soft-deleted accounts, and issue a 15-minute JWT access token and a 7-day opaque refresh token (storing only the token hash in `AUTH_TOKENS`). | `[Approved]` |
 | **FR-003** | `REPORTER`, `ADMIN`, `TECHNICIAN` | **Multiple Active Sessions:** The system shall allow a single user to hold multiple active refresh-token sessions concurrently across devices/logins. | `[Approved]` |
 | **FR-004** | `REPORTER`, `ADMIN`, `TECHNICIAN` | **Token Refresh & Rotation:** The system shall provide a token refresh endpoint (`POST /api/v1/auth/refresh`) that validates the submitted refresh token hash (unrevoked, unexpired, user active and not soft-deleted), revokes the used refresh token, and returns a newly issued JWT access token (15m) and rotated refresh token (7d). | `[Approved]` |
-| **FR-005** | `REPORTER`, `ADMIN`, `TECHNICIAN` | **Logout:** The system shall provide a visible Logout option in the account/header area for all roles and expose `POST /api/v1/auth/logout`, revoking the current session's refresh token in `AUTH_TOKENS` and clearing locally stored tokens on the Android client. An already-issued JWT access token may remain valid until its 15-minute expiration (no access-token blacklist is maintained), while protected API requests enforce active and non-deleted user status. | `[Approved]` |
+| **FR-005** | `REPORTER`, `ADMIN`, `TECHNICIAN` | **Logout:** The system shall provide a visible Logout option in the Account/Settings area for all roles and expose `POST /api/v1/auth/logout`, revoking the current session's refresh token in `AUTH_TOKENS` and clearing locally stored tokens on the Android client. An already-issued JWT access token may remain valid until its 15-minute expiration (no access-token blacklist is maintained), while protected API requests enforce active and non-deleted user status. | `[Approved]` |
 | **FR-006** | `ADMIN` (on target `REPORTER`/`TECHNICIAN`) | **Session Revocation on Deactivation:** When an account is deactivated (`is_active = false`) or soft-deleted, the system shall revoke all active refresh tokens belonging to that user in `AUTH_TOKENS`. | `[Approved]` |
 | **FR-007** | `REPORTER`, `ADMIN`, `TECHNICIAN` | **Role-Based Route Protection:** All protected API endpoints shall require a valid Bearer JWT access token and verify that the authenticated user's canonical role (`REPORTER`, `ADMIN`, or `TECHNICIAN`) and active status permit the requested operation. | `[Approved]` |
 
@@ -138,23 +138,23 @@ Each functional requirement specifies the **Role(s)** authorized to trigger or b
 |---|---|---|---|
 | **FR-018** | `REPORTER` | **Submit Complaint:** Reporter shall submit a complaint with mandatory title, description, manually entered location, mandatory `category_id`, and optional photo (JPEG/PNG/WebP, max 5 MB). The backend shall validate `category_id` against `COMPLAINT_CATEGORIES`, store the photo privately if present, set status `UNDER_REVIEW`, record initial status history, and notify all active Admins. | `[Approved]` |
 | **FR-019** | `REPORTER` | **View & Filter Own Complaints:** Reporter shall view only complaints where `reporter_id` matches the authenticated user, filterable by keyword, status, and category using combined `AND` logic, and view complaint details (status, category, photo via authenticated endpoint, assigned Technician, and completion reports). | `[Approved]` |
-| **FR-020** | `ADMIN` | **Admin Complaint CRUDS (Including Optional Reporter):** Admin shall have full remote CRUDS on `COMPLAINTS`: **Create** complaints with mandatory `category_id` and without requiring a Reporter (`reporter_id = NULL`, `created_by_admin_id = Admin ID`), **Read** all complaints, **Update** complaint details (including changing `category_id`; ordinary edits without status change do not insert `COMPLAINT_STATUS_HISTORY`), **Delete** (hard-delete after confirmation, cascading dependent DB records and deleting linked server image files), and **Search/Filter** all complaints by keyword, status, and category using combined `AND` logic. | `[Approved]` |
+| **FR-020** | `ADMIN` | **Admin Complaint CRUDS (Including Optional Reporter):** Admin shall have full remote CRUDS on `COMPLAINTS`: **Create** complaints with mandatory `category_id` and without requiring a Reporter (`reporter_id = NULL`, `created_by_admin_id = Admin ID`; each complaint must have **exactly one** of `reporter_id` or `created_by_admin_id` populated—never both and never neither), **Read** all complaints, **Update** complaint details (including changing `category_id`; ordinary edits without status change do not insert `COMPLAINT_STATUS_HISTORY`), **Delete** (hard-delete after confirmation, cascading dependent DB records and deleting linked server image files), and **Search/Filter** all complaints by keyword, status, and category using combined `AND` logic. | `[Approved]` |
 
 ### 6.6 Technician Assignment & Reassignment
 
 | ID | Role(s) | Requirement & Expected System Behavior | Status |
 |---|---|---|---|
-| **FR-021** | `ADMIN` | **Assign & Reassign Active Technician:** Admin shall be able to assign or reassign (`POST /api/v1/complaints/{id}/assign`) an active (`is_active = true`, `deleted_at IS NULL`) `TECHNICIAN` to a non-terminal complaint (`UNDER_REVIEW` or `ASSIGNED_IN_PROGRESS`). Assignment and reassignment shall execute within a database transaction using appropriate locking/validation to enforce at most one active assignment per complaint. On reassignment, the system shall end the previous active assignment (`is_active = false`, set `ended_at`), create a new active assignment (`is_active = true`), transition `UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` (recording `COMPLAINT_STATUS_HISTORY`), notify the newly assigned Technician, and notify the previously assigned Technician that they have been unassigned (without duplicate notifications). | `[Approved]` |
-| **FR-022** | `TECHNICIAN` | **View Currently Assigned Active Tasks:** Technician shall view and search only complaints for which they currently hold an active assignment (`ASSIGNMENTS.is_active = true`), and view task details including title, description, location, category name, original Reporter photo (via authenticated endpoint), assignment timestamp, and current status. Technician UI shall not include category filtering. | `[Approved]` |
+| **FR-021** | `ADMIN` | **Assign & Reassign Technician:** Admin shall be able to assign or reassign (`POST /api/v1/complaints/{id}/assign`) an active (`is_active = true`, `deleted_at IS NULL`) `TECHNICIAN` to a non-terminal complaint (`UNDER_REVIEW` or `ASSIGNED_IN_PROGRESS`). Each complaint has at most one current `ASSIGNMENTS` record (`complaint_id` `UNIQUE`), enforced inside a database transaction with appropriate locking and validation. Initial assignment creates the `ASSIGNMENTS` record; reassignment updates the existing record's `technician_id`, `assigned_by_admin_id`, and `assigned_at` rather than creating a separate historical assignment record. The operation transitions `UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` (recording `COMPLAINT_STATUS_HISTORY`) when applicable, preserves completion reports and status history, notifies the newly assigned Technician, and notifies the previously assigned Technician that they have been unassigned (without duplicate notifications). | `[Approved]` |
+| **FR-022** | `TECHNICIAN` | **View Currently Assigned Tasks:** Technician shall view and search only complaints whose current `ASSIGNMENTS` record identifies that Technician, and view task details including title, description, location, category name, original Reporter photo (via authenticated endpoint), assignment timestamp, and current status. Technician UI shall not include category filtering. | `[Approved]` |
 
 ### 6.7 Completion Reports, Rework & Status Lifecycle
 
 | ID | Role(s) | Requirement & Expected System Behavior | Status |
 |---|---|---|---|
-| **FR-023** | `TECHNICIAN` | **Submit Completion Report:** A Technician holding the active assignment on a complaint in `ASSIGNED_IN_PROGRESS` shall submit a completion report (`POST /api/v1/complaints/{id}/completion-report`) with a mandatory photo (JPEG/PNG/WebP, max 5 MB) and mandatory remark. New reports start with `review_status = PENDING`. If DB insert fails, the uploaded photo shall be deleted. Submission shall preserve prior completion reports, notify all active Admins, and leave complaint status unchanged (`ASSIGNED_IN_PROGRESS`). | `[Approved]` |
+| **FR-023** | `TECHNICIAN` | **Submit Completion Report:** A Technician holding the current assignment record on a complaint in `ASSIGNED_IN_PROGRESS` shall submit a completion report (`POST /api/v1/complaints/{id}/completion-report`) with a mandatory photo (JPEG/PNG/WebP, max 5 MB) and mandatory remark. New reports start with `review_status = PENDING`. If DB insert fails, the uploaded photo shall be deleted. Submission shall preserve prior completion reports, notify all active Admins, and leave complaint status unchanged (`ASSIGNED_IN_PROGRESS`). | `[Approved]` |
 | **FR-024** | `ADMIN`, `REPORTER`, `TECHNICIAN` | **View Completion Reports & Authenticated Images:** Admin (all complaints), Reporter (own complaints), and Technician (assigned tasks) shall retrieve completion reports and view complaint/completion photos via authenticated API endpoints that verify ownership/role authorization before streaming the image file. | `[Approved]` |
 | **FR-025** | `ADMIN` | **Review Report — Mark Completed:** After reviewing a complaint with at least one completion report in `ASSIGNED_IN_PROGRESS`, Admin may approve the report (setting `review_status = APPROVED`, `reviewed_by_admin_id`, and `reviewed_at`) and mark the complaint `COMPLETED` (terminal state), record `COMPLAINT_STATUS_HISTORY`, and notify the associated Reporter (if `reporter_id` is not `NULL`). | `[Approved]` |
-| **FR-026** | `ADMIN` | **Review Report — Request Rework:** Admin may reject/request rework on a submitted completion report by setting `review_status = REWORK_REQUESTED` with a mandatory non-empty `admin_review_remark`, `reviewed_by_admin_id`, and `reviewed_at`. The complaint status shall remain `ASSIGNED_IN_PROGRESS`, the currently assigned Technician shall be notified, and the Technician may submit another completion report while preserving all historical completion reports. | `[Approved]` |
+| **FR-026** | `ADMIN` | **Review Report — Request Rework:** Admin may reject/request rework on a submitted completion report by setting `review_status = REWORK_REQUESTED` with a mandatory non-empty `review_remark`, `reviewed_by_admin_id`, and `reviewed_at`. The complaint status shall remain `ASSIGNED_IN_PROGRESS`, the currently assigned Technician shall be notified, and the Technician may submit another completion report while preserving all historical completion reports. | `[Approved]` |
 | **FR-027** | `ADMIN` | **Close Complaint with Mandatory Remark:** Admin may transition a complaint from `UNDER_REVIEW` or `ASSIGNED_IN_PROGRESS` to `CLOSED` (terminal state), requiring a non-empty `admin_closure_remark`, saving the remark on the complaint and in `COMPLAINT_STATUS_HISTORY`, and notifying the associated Reporter (if `reporter_id` is not `NULL`). | `[Approved]` |
 | **FR-028** | `ADMIN` (Read), System (Write) | **Immutable Status History & Terminal State Protection:** The system shall reject any status transition out of `COMPLETED` or `CLOSED`, record initial status (`UNDER_REVIEW`) and every status transition in `COMPLAINT_STATUS_HISTORY`, omit history rows on ordinary edits without status changes, and prohibit editing or deleting history records via the application. | `[Approved]` |
 
@@ -252,8 +252,8 @@ CampusFix v1.0 enforces **six predefined, seeded categories** stored in `COMPLAI
 | Column | Logical / SQL Type | Key / Constraints | Nullable | Description |
 |---|---|---|---|---|
 | `id` | `INT UNSIGNED AUTO_INCREMENT` | `PK` | No | Complaint identifier |
-| `reporter_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE SET NULL`, Index | Yes | Submitting Reporter (`NULL` if Admin-created or Reporter row deleted) |
-| `created_by_admin_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE RESTRICT`, Index | Yes | Admin creator when created by Admin (`NULL` if Reporter-created) |
+| `reporter_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE SET NULL`, Index | Yes | Submitting Reporter (`NULL` if Admin-created or deleted Reporter; mutually exclusive with `created_by_admin_id`) |
+| `created_by_admin_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE RESTRICT`, Index | Yes | Admin creator (`NULL` if Reporter-created; mutually exclusive with `reporter_id`) |
 | `category_id` | `INT UNSIGNED` | `FK → COMPLAINT_CATEGORIES.id`, `ON DELETE RESTRICT`, Index | No | Mandatory category reference |
 | `title` | `VARCHAR(200)` | `NOT NULL`, Index | No | Complaint summary title |
 | `description` | `TEXT` | `NOT NULL` | No | Detailed facility issue description |
@@ -268,12 +268,10 @@ CampusFix v1.0 enforces **six predefined, seeded categories** stored in `COMPLAI
 | Column | Logical / SQL Type | Key / Constraints | Nullable | Description |
 |---|---|---|---|---|
 | `id` | `INT UNSIGNED AUTO_INCREMENT` | `PK` | No | Assignment identifier |
-| `complaint_id` | `INT UNSIGNED` | `FK → COMPLAINTS.id`, `ON DELETE CASCADE`, Index | No | Target complaint |
-| `technician_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE RESTRICT`, Index | No | Assigned active Technician |
+| `complaint_id` | `INT UNSIGNED` | `FK → COMPLAINTS.id`, `UNIQUE`, `ON DELETE CASCADE`, Index | No | Target complaint (at most one assignment record per complaint) |
+| `technician_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE RESTRICT`, Index | No | Currently assigned active Technician |
 | `assigned_by_admin_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE RESTRICT`, Index | No | Assigning Admin |
-| `assigned_at` | `DATETIME` | `NOT NULL` | No | Assignment start timestamp |
-| `ended_at` | `DATETIME` | `NULL` | Yes | Timestamp when superseded by reassignment |
-| `is_active` | `TINYINT(1)` / `BOOLEAN` | `NOT NULL`, `DEFAULT 1`, Index | No | At most 1 active (`1`) assignment per complaint |
+| `assigned_at` | `DATETIME` | `NOT NULL` | No | Assignment timestamp |
 
 #### Table 6: `COMPLETION_REPORTS`
 | Column | SQL Type | Key / Constraints | Nullable | Description |
@@ -285,7 +283,7 @@ CampusFix v1.0 enforces **six predefined, seeded categories** stored in `COMPLAI
 | `remark` | `TEXT` | `NOT NULL` | No | Mandatory maintenance remark |
 | `submitted_at` | `DATETIME` | `NOT NULL` | No | Submission timestamp |
 | `review_status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'PENDING'`, Index | No | Canonical: `PENDING`, `APPROVED`, `REWORK_REQUESTED` |
-| `admin_review_remark` | `TEXT` | `NULL` | Yes | Mandatory when `review_status = REWORK_REQUESTED` |
+| `review_remark` | `TEXT` | `NULL` | Yes | Mandatory when `review_status = REWORK_REQUESTED` |
 | `reviewed_by_admin_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE RESTRICT`, Index | Yes | Reviewing Admin |
 | `reviewed_at` | `DATETIME` | `NULL` | Yes | Admin review timestamp |
 
@@ -307,14 +305,15 @@ CampusFix v1.0 enforces **six predefined, seeded categories** stored in `COMPLAI
 | `id` | `INT UNSIGNED AUTO_INCREMENT` | `PK` | No | History entry identifier |
 | `complaint_id` | `INT UNSIGNED` | `FK → COMPLAINTS.id`, `ON DELETE CASCADE`, Index | No | Target complaint |
 | `changed_by_user_id` | `INT UNSIGNED` | `FK → USERS.id`, `ON DELETE RESTRICT`, Index | No | Actor who initiated creation or transition |
-| `previous_status` | `VARCHAR(30)` / `ENUM` | `NULL` | Yes | Prior status (`NULL` on initial complaint creation) |
+| `old_status` | `VARCHAR(30)` / `ENUM` | `NULL` | Yes | Prior status (`NULL` on initial complaint creation) |
 | `new_status` | `VARCHAR(30)` / `ENUM` | `NOT NULL` | No | New canonical status |
 | `remark` | `TEXT` | `NULL` | Yes | Optional transition remark (populated on `CLOSED`) |
-| `changed_at` | `DATETIME` | `NOT NULL`, Index | No | Transition timestamp |
+| `created_at` | `DATETIME` | `NOT NULL`, Index | No | History entry creation timestamp |
 
 ### 9.2 Foreign Key Deletion, Integrity & Indexing Summary `[Approved]`
 - **Approved `ON DELETE` Matrix:** `Category → Complaint: RESTRICT`, `Reporter → Complaint: SET NULL`, `Admin creator → Complaint: RESTRICT`, `User → Assignment: RESTRICT`, `User → Completion Report (technician_id, reviewed_by_admin_id): RESTRICT`, `User → Status History: RESTRICT`, `Complaint → Assignment: CASCADE`, `Complaint → Completion Report: CASCADE`, `Complaint → Status History: CASCADE`, `Complaint → Notification: CASCADE`, `User → Notification: CASCADE`, `User → Auth Token: CASCADE`.
-- **Active Assignment Concurrency Integrity:** Assignment and reassignment operations execute inside database transactions with appropriate locking/validation so concurrent requests cannot create multiple active (`is_active = 1`) assignments for the same complaint.
+- **Complaint Creator Mutual Exclusivity:** Each complaint must be associated with exactly one creator (`reporter_id` OR `created_by_admin_id`)—never both NULL and never both populated simultaneously (enforced via DB `CHECK` constraint or equivalent server-side validation).
+- **Single Current Assignment Integrity:** Each complaint has at most one assignment record (`ASSIGNMENTS.complaint_id` `UNIQUE`). Reassignment updates the existing record rather than creating another record, executed inside a database transaction with appropriate locking and validation to prevent concurrent conflicts.
 - **Required Indexes:** All FK columns, `COMPLAINTS.status`, `COMPLAINTS.category_id`, `COMPLAINTS.reporter_id`, `COMPLETION_REPORTS.review_status`, `USERS.role`, `USERS.is_active`, `NOTIFICATIONS.user_id` + `is_read`, and frequently searched fields (`COMPLAINTS.title`, `COMPLAINTS.location`, `USERS.name`, `USERS.email`) `[Approved]`.
 
 ### 9.3 Client-Side Android SQLite Schema `[Approved]`
@@ -349,11 +348,11 @@ CampusFix v1.0 enforces **six predefined, seeded categories** stored in `COMPLAI
 
 ## 12. Completion Reports and Rework
 
-1. **Submission `[Approved]`:** Only the Technician with `ASSIGNMENTS.is_active = 1` on a complaint in `ASSIGNED_IN_PROGRESS` may submit a completion report (`POST /api/v1/complaints/{id}/completion-report`) containing a mandatory photo (JPEG/PNG/WebP, ≤ 5 MB) and mandatory remark. Each new report starts with `review_status = PENDING`.
+1. **Submission `[Approved]`:** Only the Technician identified by the complaint's current `ASSIGNMENTS` record on a complaint in `ASSIGNED_IN_PROGRESS` may submit a completion report (`POST /api/v1/complaints/{id}/completion-report`) containing a mandatory photo (JPEG/PNG/WebP, ≤ 5 MB) and mandatory remark. Each new report starts with `review_status = PENDING`.
 2. **Multiple Reports & History `[Approved]`:** Multiple completion reports per complaint are allowed; all previously submitted reports are preserved in `COMPLETION_REPORTS`. Submitting a report never automatically alters complaint status.
 3. **Admin Review Outcomes `[Approved]`:**
    - **Approve (`COMPLETED`):** Sets report `review_status = APPROVED`, records `reviewed_by_admin_id` and `reviewed_at`, sets complaint status to `COMPLETED` (terminal), logs `COMPLAINT_STATUS_HISTORY`, and notifies Reporter (if `reporter_id` not `NULL`).
-   - **Request Rework:** Sets report `review_status = REWORK_REQUESTED`, requires a non-empty `admin_review_remark`, records `reviewed_by_admin_id` and `reviewed_at`, keeps complaint status as `ASSIGNED_IN_PROGRESS` (no status history row), notifies the currently assigned Technician, and allows the Technician to submit another completion report.
+   - **Request Rework:** Sets report `review_status = REWORK_REQUESTED`, requires a non-empty `review_remark`, records `reviewed_by_admin_id` and `reviewed_at`, keeps complaint status as `ASSIGNED_IN_PROGRESS` (no status history row), notifies the currently assigned Technician, and allows the Technician to submit another completion report.
    - **Close (`CLOSED`):** Requires a mandatory `admin_closure_remark`, sets complaint status to `CLOSED` (terminal), logs `COMPLAINT_STATUS_HISTORY`, and notifies Reporter (if `reporter_id` not `NULL`).
 
 ---
@@ -504,11 +503,11 @@ All eight previously open issues (`OI-01` through `OI-08`) have been formally re
 
 | Issue ID | Topic | Approved Resolution | Status |
 |---|---|---|---|
-| **OI-01** | **Technician Reassignment Notifications** | On reassignment, notify both the newly assigned Technician and the previously assigned Technician (that they have been unassigned), without duplicate notifications, preserving assignment history and approved status rules. | `[Resolved — Approved v1.0]` |
-| **OI-02** | **Completion Report Review & Rework** | Extended `COMPLETION_REPORTS` with `review_status` (`VARCHAR(20) NOT NULL DEFAULT 'PENDING'`; values `PENDING`, `APPROVED`, `REWORK_REQUESTED`), `admin_review_remark` (`TEXT NULL`), `reviewed_by_admin_id` (`INT UNSIGNED NULL FK → USERS.id ON DELETE RESTRICT`), and `reviewed_at` (`DATETIME NULL`). Approval sets `APPROVED` + `COMPLETED`; rework sets `REWORK_REQUESTED` with mandatory `admin_review_remark`, keeps `ASSIGNED_IN_PROGRESS`, and notifies the currently assigned Technician. | `[Resolved — Approved v1.0]` |
+| **OI-01** | **Technician Reassignment Notifications** | On reassignment (updating the single `ASSIGNMENTS` record in place), notify both the newly assigned Technician and the previously assigned Technician (that they have been unassigned), without duplicate notifications, while preserving completion reports and status history. | `[Resolved — Approved v1.0]` |
+| **OI-02** | **Completion Report Review & Rework** | Extended `COMPLETION_REPORTS` with `review_status` (`VARCHAR(20) NOT NULL DEFAULT 'PENDING'`; values `PENDING`, `APPROVED`, `REWORK_REQUESTED`), `review_remark` (`TEXT NULL`), `reviewed_by_admin_id` (`INT UNSIGNED NULL FK → USERS.id ON DELETE RESTRICT`), and `reviewed_at` (`DATETIME NULL`). Approval sets `APPROVED` + `COMPLETED`; rework sets `REWORK_REQUESTED` with mandatory `review_remark`, keeps `ASSIGNED_IN_PROGRESS`, and notifies the currently assigned Technician. | `[Resolved — Approved v1.0]` |
 | **OI-03** | **Foreign Key `ON DELETE` for `COMPLETION_REPORTS` & `COMPLAINT_STATUS_HISTORY`** | Confirmed `ON DELETE RESTRICT` for `COMPLETION_REPORTS.technician_id → USERS.id` (and `reviewed_by_admin_id → USERS.id`) and `COMPLAINT_STATUS_HISTORY.changed_by_user_id → USERS.id`, aligned with user soft deletion and audit preservation. | `[Resolved — Approved v1.0]` |
 | **OI-04** | **Soft-Deleted User Email Reservation** | Soft-deleted users' email addresses remain permanently reserved (`USERS.email` retains `UNIQUE`; no email reuse after soft deletion and no separate email-management table). | `[Resolved — Approved v1.0]` |
-| **OI-05** | **Authentication Wireframes & Logout UI** | Removed `Remember me` and `Terms and Conditions` checkboxes from `01_Authentication_Wireframes.puml`, retained `Confirm Password` on registration, and added a visible `[ LOGOUT ]` option to Reporter, Admin, and Technician dashboard headers (`02_`–`04_`). | `[Resolved — Approved v1.0]` |
+| **OI-05** | **Authentication Wireframes & Logout UI** | Removed `Remember me` and `Terms and Conditions` checkboxes from `01_Authentication_Wireframes.puml`, retained `Confirm Password` on registration, and added a visible `[ LOGOUT ]` option in the Account/Settings area for Reporter, Admin, and Technician (`02_`–`04_`). | `[Resolved — Approved v1.0]` |
 | **OI-06** | **Reporter Dashboard `Closed` Count** | Added `Closed` complaint count card to the Reporter dashboard (`02_Reporter_Wireframes.puml`), displaying Total, Under Review, In Progress, Completed, and Closed. | `[Resolved — Approved v1.0]` |
 | **OI-07** | **Local Draft Isolation (`userId`)** | Added `userId` to Android SQLite `ComplaintDraft`; all draft CRUD and search operations are scoped to the currently authenticated Reporter so switching accounts on the same device never exposes another Reporter's drafts (local SQLite only; no Room; no cloud sync). | `[Resolved — Approved v1.0]` |
 | **OI-08** | **Finalized Field Lengths & REST Routes** | Finalized `USERS.name VARCHAR(150)`, `USERS.email VARCHAR(191)`, `COMPLAINTS.title VARCHAR(200)`, `COMPLAINTS.location VARCHAR(200)`, `NOTIFICATIONS.title VARCHAR(150)`, and locked the shared `/api/v1/users`, `/api/v1/complaints`, `/api/v1/complaints/{id}/assign`, and `/api/v1/technician/tasks` routes. | `[Resolved — Approved v1.0]` |

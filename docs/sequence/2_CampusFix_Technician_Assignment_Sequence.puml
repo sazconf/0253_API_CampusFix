@@ -52,12 +52,13 @@ else Valid assignment
 
     DB --> API : Valid records
 
-    alt Existing active assignment (reassignment)
-        API -> DB : End previous active assignment
-        DB --> API : Previous assignment updated
+    alt Existing assignment record (reassignment)
+        API -> DB : Update existing assignment record\n(technician_id, assigned_by_admin_id, assigned_at)
+        DB --> API : Assignment updated
+    else First assignment
+        API -> DB : Insert assignment record\n(unique complaint_id)
+        DB --> API : Assignment created
     end
-
-    API -> DB : Create new active assignment record
     opt Complaint status was UNDER_REVIEW
         API -> DB : Update complaint status to ASSIGNED_IN_PROGRESS
         API -> DB : Insert COMPLAINT_STATUS_HISTORY\n(UNDER_REVIEW -> ASSIGNED_IN_PROGRESS)

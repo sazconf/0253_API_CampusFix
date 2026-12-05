@@ -32,9 +32,9 @@
 - [ ] Create migration for `users` table (`name VARCHAR(150)`, `email VARCHAR(191) UNIQUE` permanently reserved on soft delete; canonical roles `REPORTER`, `ADMIN`, `TECHNICIAN`; active status; `deleted_at`)
 - [ ] Create migration for `auth_tokens` table (hashed 7-day refresh tokens, `expires_at`, `revoked_at`, `ON DELETE CASCADE`)
 - [ ] Create migration for `complaint_categories` table (`id` PK, `name VARCHAR(100) UNIQUE NOT NULL`, `description VARCHAR(255) NOT NULL`, `created_at NOT NULL`, no `updated_at`; 6 predefined seeded categories; no category-management UI in v1.0)
-- [ ] Create migration for `complaints` table (`title VARCHAR(200)`, `location VARCHAR(200)`; canonical statuses `UNDER_REVIEW`, `ASSIGNED_IN_PROGRESS`, `COMPLETED`, `CLOSED`; mandatory `category_id` `RESTRICT`; `reporter_id` `SET NULL`; `created_by_admin_id` `RESTRICT`; indexes on FKs, status, category, reporter)
-- [ ] Create migration for `assignments` table (`complaint_id` `CASCADE`, `technician_id`/`assigned_by_admin_id` `RESTRICT`, active flag & history)
-- [ ] Create migration for `completion_reports` (`CASCADE` from complaint, `technician_id`/`reviewed_by_admin_id` `RESTRICT`, `review_status VARCHAR(20) DEFAULT 'PENDING'`, `admin_review_remark`, `reviewed_at`), `notifications` (`title VARCHAR(150)`, nullable `read_at`, `CASCADE` from user & complaint), and `complaint_status_history` (`CASCADE` from complaint, `changed_by_user_id` `RESTRICT`) tables
+- [ ] Create migration for `complaints` table (`title VARCHAR(200)`, `location VARCHAR(200)`; canonical statuses `UNDER_REVIEW`, `ASSIGNED_IN_PROGRESS`, `COMPLETED`, `CLOSED`; mandatory `category_id` `RESTRICT`; nullable `reporter_id` `SET NULL` and `created_by_admin_id` `RESTRICT` with creator XOR rule; indexes on FKs, status, category, reporter)
+- [ ] Create migration for `assignments` table (`complaint_id` `UNIQUE` & `CASCADE`, `technician_id`/`assigned_by_admin_id` `RESTRICT`, `assigned_at`; one current assignment record per complaint)
+- [ ] Create migration for `completion_reports` (`CASCADE` from complaint, `technician_id`/`reviewed_by_admin_id` `RESTRICT`, `review_status VARCHAR(20) DEFAULT 'PENDING'`, `review_remark`, `reviewed_at`), `notifications` (`title VARCHAR(150)`, nullable `read_at`, `CASCADE` from user & complaint), and `complaint_status_history` (`CASCADE` from complaint, `changed_by_user_id` `RESTRICT`, `old_status`, `new_status`, `remark`, `created_at`) tables
 - [ ] Add database schema runner / seed script for predefined complaint categories, controlled out-of-band Admin provisioning, and sample Reporter/Technician users
 
 ### Milestone 4: API Routing & Response Conventions
@@ -70,9 +70,9 @@
 - [ ] Add complaint management tests
 
 ### Milestone 8: Technician Assignments
-- [ ] Implement `AssignmentModel` with active-assignment and history queries
-- [ ] Implement `AssignmentService` using DB transactions and locking/validation to enforce single active assignment per complaint and active-Technician checks
-- [ ] Implement Admin assign/reassign endpoint (`POST /api/v1/complaints/{id}/assign`) with history preservation
+- [ ] Implement `AssignmentModel` enforcing one current assignment record per complaint (`complaint_id` `UNIQUE`; insert on first assignment, update in place on reassignment)
+- [ ] Implement `AssignmentService` using DB transactions and locking/validation to enforce single current assignment per complaint and active-Technician checks
+- [ ] Implement Admin assign/reassign endpoint (`POST /api/v1/complaints/{id}/assign`) updating the current assignment record in place while preserving status history and completion reports
 - [ ] Implement Technician assigned-tasks listing (`GET /api/v1/technician/tasks`) and task-detail scope enforcement
 - [ ] Add assignment tests
 
@@ -86,7 +86,7 @@
 ### Milestone 10: Status Management & Business Rules
 - [ ] Implement `ComplaintStatusHistoryModel` (immutable history; initial status + every status transition; no history row for ordinary edits without status changes)
 - [ ] Implement status transition state machine (`UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` / `CLOSED`; `ASSIGNED_IN_PROGRESS` → `COMPLETED` / `CLOSED`)
-- [ ] Implement Admin rework request endpoint (`POST /api/v1/complaints/{id}/rework` setting `review_status = REWORK_REQUESTED` with mandatory `admin_review_remark`, `reviewed_by_admin_id`, `reviewed_at`, keeping status `ASSIGNED_IN_PROGRESS`)
+- [ ] Implement Admin rework request endpoint (`POST /api/v1/complaints/{id}/rework` setting `review_status = REWORK_REQUESTED` with mandatory `review_remark`, `reviewed_by_admin_id`, `reviewed_at`, keeping status `ASSIGNED_IN_PROGRESS`)
 - [ ] Enforce mandatory Admin remark when closing a complaint and immutability of terminal states (`COMPLETED`, `CLOSED`)
 - [ ] Implement Admin status review/update endpoint and history endpoint
 - [ ] Add status transition and business rule tests

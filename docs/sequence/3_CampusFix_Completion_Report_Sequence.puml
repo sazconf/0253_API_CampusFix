@@ -21,7 +21,7 @@ App -> Controller: GET /api/v1/complaints/{id}\n(Bearer JWT)
 Controller -> Auth: Validate JWT access token
 Auth --> Controller: Authenticated TECHNICIAN
 
-Controller -> DB: Verify active assignment
+Controller -> DB: Verify current assignment
 DB --> Controller: Assignment confirmed
 
 Controller -> DB: Retrieve complaint details\n(including category)
@@ -42,7 +42,7 @@ else Valid report data
     Controller -> Auth: Validate JWT access token
     Auth --> Controller: Authenticated TECHNICIAN
 
-    Controller -> DB: Verify complaint and active assignment
+    Controller -> DB: Verify complaint and current assignment
     DB --> Controller: Assignment verified
 
     Controller -> Controller: Validate photo (JPEG/PNG/WebP,\n<= 5 MB, actual image content) & remark

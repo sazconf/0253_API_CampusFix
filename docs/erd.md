@@ -132,6 +132,15 @@ erDiagram
   - `AUTH_TOKENS.token_hash` is `UNIQUE`.
   - `COMPLAINT_CATEGORIES.name` is `UNIQUE`.
   - `ASSIGNMENTS.complaint_id` is `UNIQUE`, enforcing at most one assignment record per complaint (`COMPLAINTS 1 → 0..1 ASSIGNMENTS`).
+- **Complaint Creator Constraint (`COMPLAINTS`):**
+  - `reporter_id` and `created_by_admin_id` remain individually nullable at the column level (`"NULL"`), but must be mutually exclusive.
+  - Exactly one of these two fields must contain a value for every complaint.
+  - Both fields must never be `NULL`.
+  - Both fields must never be populated simultaneously.
+  - If `reporter_id` is populated, the complaint was submitted by a Reporter.
+  - If `created_by_admin_id` is populated, the complaint was created by an Admin.
+  - XOR constraint: `(reporter_id IS NOT NULL AND created_by_admin_id IS NULL) OR (reporter_id IS NULL AND created_by_admin_id IS NOT NULL)`.
+  - Enforced through a database `CHECK` constraint where supported and/or server-side validation.
 - **Foreign Key `ON DELETE` Rules:**
   - `COMPLAINT_CATEGORIES.id` → `COMPLAINTS.category_id` (`NOT NULL`): `ON DELETE RESTRICT`
   - `USERS.id` → `COMPLAINTS.reporter_id` (`NULL`): `ON DELETE SET NULL`
