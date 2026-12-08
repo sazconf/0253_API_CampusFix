@@ -1,0 +1,20 @@
+CREATE TABLE completion_reports (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    complaint_id INT UNSIGNED NOT NULL,
+    technician_id INT UNSIGNED NOT NULL,
+    photo_path VARCHAR(255) NOT NULL,
+    remark TEXT NOT NULL,
+    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    review_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    review_remark TEXT NULL DEFAULT NULL,
+    reviewed_by_admin_id INT UNSIGNED NULL DEFAULT NULL,
+    reviewed_at DATETIME NULL DEFAULT NULL,
+    INDEX idx_completion_reports_complaint_id (complaint_id),
+    INDEX idx_completion_reports_technician_id (technician_id),
+    INDEX idx_completion_reports_review_status (review_status),
+    INDEX idx_completion_reports_reviewed_by_admin_id (reviewed_by_admin_id),
+    CONSTRAINT fk_completion_reports_complaint_id FOREIGN KEY (complaint_id) REFERENCES complaints (id) ON DELETE CASCADE,
+    CONSTRAINT fk_completion_reports_technician_id FOREIGN KEY (technician_id) REFERENCES users (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_completion_reports_reviewed_by_admin_id FOREIGN KEY (reviewed_by_admin_id) REFERENCES users (id) ON DELETE RESTRICT,
+    CONSTRAINT chk_completion_reports_review_status CHECK (review_status IN ('PENDING', 'APPROVED', 'REWORK_REQUESTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
