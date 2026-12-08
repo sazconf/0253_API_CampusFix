@@ -28,14 +28,14 @@
 - [x] Add Milestone 2 foundation tests and verify health endpoint locally
 
 ### Milestone 3: Database Schema & Connection
-- [ ] Implement PDO database connection manager and transaction helper
-- [ ] Create migration for `users` table (`name VARCHAR(150)`, `email VARCHAR(191) UNIQUE` permanently reserved on soft delete; canonical roles `REPORTER`, `ADMIN`, `TECHNICIAN`; active status; `deleted_at`)
-- [ ] Create migration for `auth_tokens` table (hashed 7-day refresh tokens, `expires_at`, `revoked_at`, `ON DELETE CASCADE`)
-- [ ] Create migration for `complaint_categories` table (`id` PK, `name VARCHAR(100) UNIQUE NOT NULL`, `description VARCHAR(255) NOT NULL`, `created_at NOT NULL`, no `updated_at`; 6 predefined seeded categories; no category-management UI in v1.0)
-- [ ] Create migration for `complaints` table (`title VARCHAR(200)`, `location VARCHAR(200)`; canonical statuses `UNDER_REVIEW`, `ASSIGNED_IN_PROGRESS`, `COMPLETED`, `CLOSED`; mandatory `category_id` `RESTRICT`; nullable `reporter_id` `SET NULL` and `created_by_admin_id` `RESTRICT` with creator XOR rule; indexes on FKs, status, category, reporter)
-- [ ] Create migration for `assignments` table (`complaint_id` `UNIQUE` & `CASCADE`, `technician_id`/`assigned_by_admin_id` `RESTRICT`, `assigned_at`; one current assignment record per complaint)
-- [ ] Create migration for `completion_reports` (`CASCADE` from complaint, `technician_id`/`reviewed_by_admin_id` `RESTRICT`, `review_status VARCHAR(20) DEFAULT 'PENDING'`, `review_remark`, `reviewed_at`), `notifications` (`title VARCHAR(150)`, nullable `read_at`, `CASCADE` from user & complaint), and `complaint_status_history` (`CASCADE` from complaint, `changed_by_user_id` `RESTRICT`, `old_status`, `new_status`, `remark`, `created_at`) tables
-- [ ] Add database schema runner / seed script for predefined complaint categories, controlled out-of-band Admin provisioning, and sample Reporter/Technician users
+- [x] Implement PDO database connection manager and transaction helper (`src/Utils/Database.php`)
+- [x] Create migration for `users` table (`name VARCHAR(150)`, `email VARCHAR(191) UNIQUE` permanently reserved on soft delete; canonical roles `REPORTER`, `ADMIN`, `TECHNICIAN`; active status; `deleted_at`)
+- [x] Create migration for `auth_tokens` table (hashed 7-day refresh tokens, `expires_at`, `revoked_at`, `ON DELETE CASCADE`)
+- [x] Create migration for `complaint_categories` table (`id` PK, `name VARCHAR(100) UNIQUE NOT NULL`, `description VARCHAR(255) NOT NULL`, `created_at NOT NULL`, no `updated_at`; 6 predefined seeded categories; no category-management UI in v1.0)
+- [x] Create migration for `complaints` table (`title VARCHAR(200)`, `location VARCHAR(200)`; canonical statuses `UNDER_REVIEW`, `ASSIGNED_IN_PROGRESS`, `COMPLETED`, `CLOSED`; mandatory `category_id` `RESTRICT`; nullable `reporter_id` `SET NULL` and `created_by_admin_id` `RESTRICT` with creator XOR rule enforced via MariaDB `BEFORE INSERT`/`UPDATE` triggers; indexes on FKs, status, category, reporter)
+- [x] Create migration for `assignments` table (`complaint_id` `UNIQUE` & `CASCADE`, `technician_id`/`assigned_by_admin_id` `RESTRICT`, `assigned_at`; one current assignment record per complaint)
+- [x] Create migration for `completion_reports` (`CASCADE` from complaint, `technician_id`/`reviewed_by_admin_id` `RESTRICT`, `review_status VARCHAR(20) DEFAULT 'PENDING'`, `review_remark`, `reviewed_at`), `notifications` (`title VARCHAR(150)`, nullable `read_at`, `CASCADE` from user & complaint), and `complaint_status_history` (`CASCADE` from complaint, `changed_by_user_id` `RESTRICT`, `old_status`, `new_status`, `remark`, `created_at`) tables
+- [x] Add migration runner (`src/Database/MigrationRunner.php`, `database/migrate.php`), idempotent category seeder, and controlled out-of-band CLI Admin provisioning seeder (`database/seeds/seed_categories.php`, `database/seeds/seed_admin.php`) + Milestone 3 integration tests (`tests/Milestone3DatabaseTest.php`)
 
 ### Milestone 4: API Routing & Response Conventions
 - [x] Implement centralized JSON API response and error handler (established in M2)
@@ -124,3 +124,16 @@
 | 8 | M2 | `87860b6` | `feat: add public entry point, Apache rewrite rules, and health endpoint` | `public/.htaccess`, `public/index.php`, `Application`, `HealthController` |
 | 9 | M2 | `a7caf03` | `fix: quote APP_NAME value in .env.example for phpdotenv parser compatibility` | Quoted `APP_NAME="CampusFix API"` |
 | 10 | M2 | `843940d` | `test: add Milestone 2 foundation and health endpoint verification tests` | `tests/Milestone2FoundationTest.php` (33/33 assertions passing) |
+| 11 | M2 | `a861527` | `docs: update roadmap progress and commit log for Milestone 2` | Milestone 2 completion checklist update |
+| 12 | Docs | `99dfe54` | `docs: add completion report and notification sequence diagrams` | Populated sequence diagrams `3_` and `7_` |
+| 13 | Docs | `eaf5033` | `docs: finalize CampusFix v1.0 requirements baseline` | Consolidated SRS baseline, categories, `OI-01`–`OI-08`, `INC-01` |
+| 14 | Docs | `2f74738` | `docs: update ERD assignments, nullable FKs, and field names` | Initial ERD schema alignment pass |
+| 15 | Docs | `f3477b5` | `docs: finalize validated CampusFix ERD structure and constraints` | Finalized 8-table ERD constraints and `ON DELETE` rules |
+| 16 | Docs | `7f20cef` | `docs: reconcile Class Diagram, ERD XOR constraint, and docs with SRS v2.0` | Class Diagram, ERD creator XOR rule, and SRS v2.0 parity |
+| 17 | Docs | `8b17603` | `docs: add sequence diagrams 8 through 12 for complete use-case coverage` | Added sequence diagrams `8_`–`12_` |
+| 18 | M3 | `b7639ca` | `feat: implement PDO database connection and transaction manager` | `src/Utils/Database.php` with sanitized errors & transactions |
+| 19 | M3 | `e6a9dde` | `feat: add CampusFix database schema migrations` | Migrations `001_`–`008_` for all 8 SRS MySQL tables |
+| 20 | M3 | `66e1f49` | `feat: add migration runner and migration tracking` | `src/Database/MigrationRunner.php` and `database/migrate.php` |
+| 21 | M3 | `f92c943` | `feat: add complaint category and admin seeders` | `CategorySeeder`, `AdminSeeder`, CLI scripts, `.env.example` notes |
+| 22 | M3 | `0128ff5` | `fix: enforce complaint creator XOR via MariaDB triggers instead of CHECK` | Replaced incompatible `CHECK` on `SET NULL` column with triggers `009_`–`010_` |
+| 23 | M3 | `93068ff` | `test: add Milestone 3 database integration tests` | `tests/Milestone3DatabaseTest.php` (16 isolated + 106 live MySQL assertions) |

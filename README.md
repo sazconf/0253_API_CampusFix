@@ -22,8 +22,9 @@ The API follows a layered PHP architecture separating HTTP routing, request vali
 API_CampusFix/
 ├── config/                     # Environment & application configuration files
 ├── database/
-│   ├── migrations/             # SQL schema migration scripts
-│   └── seeds/                  # Initial/development seed scripts
+│   ├── migrations/             # Versioned SQL schema & trigger migrations (001–010)
+│   ├── seeds/                  # CLI seeders (categories & out-of-band Admin provisioning)
+│   └── migrate.php             # CLI migration runner and status command
 ├── docs/                       # System architecture, ERD, sequence diagrams, wireframes, & roadmap
 │   ├── ROADMAP.md              # 13-milestone development checklist & commit log
 │   ├── erd.md                  # Entity Relationship Diagram
@@ -33,10 +34,11 @@ API_CampusFix/
 ├── routes/                     # API route definitions
 ├── src/
 │   ├── Controllers/            # HTTP request/response handlers
+│   ├── Database/               # MigrationRunner, CategorySeeder, AdminSeeder
 │   ├── Middleware/             # Authentication, role authorization, CORS
 │   ├── Models/                 # PDO-based data access layer
 │   ├── Services/               # Business rules & transaction orchestration
-│   ├── Utils/                  # Helpers (response formatter, file uploads, logger)
+│   ├── Utils/                  # Helpers (Database PDO manager, Env, Config, Request, Response, Logger)
 │   └── Validators/             # Input & file validation rules
 ├── storage/
 │   ├── logs/                   # Runtime logs (ignored by Git)
@@ -112,13 +114,45 @@ Copy-Item .env.example .env
 ```
 Update `.env` with a strong random `AUTH_TOKEN_SECRET` and your local MySQL credentials (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). Never commit `.env` to Git.
 
-### 3. Create the MySQL Database
-1. Start **Apache** and **MySQL** from the XAMPP Control Panel.
-2. Open phpMyAdmin (`http://localhost/phpmyadmin`) or the MySQL CLI.
-3. Create the database matching `DB_DATABASE` in `.env` (default: `campusfix_db`) with `utf8mb4_unicode_ci` collation:
+### 3. Create & Initialize the MySQL Database (Milestone 3)
+1. Start **Apache** and **MySQL** from the XAMPP Control Panel (verified with XAMPP MariaDB `10.11.19`).
+2. Open phpMyAdmin (`http://localhost/phpmyadmin`) or the MySQL CLI and create the database matching `DB_DATABASE` in `.env` (default: `campusfix_db`) with `utf8mb4_unicode_ci` collation:
    ```sql
-   CREATE DATABASE campusfix_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE IF NOT EXISTS campusfix_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
+3. Run database migrations and verify status:
+   ```powershell
+   C:\xampp\php\php.exe database/migrate.php
+   C:\xampp\php\php.exe database/migrate.php status
+   ```
+   This applies the 10 deterministic migrations (`001`–`010`) in `database/migrations/` and tracks executed files in the `schema_migrations` table. Re-running `database/migrate.php` is safe and skips already-executed migrations.
+
+4. Seed the 6 predefined complaint categories (idempotent):
+   ```powershell
+   C:\xampp\php\php.exe database/seeds/seed_categories.php
+   ```
+
+5. Provision the initial Admin account (explicit CLI-only operation — there is no public Admin registration endpoint):
+   ```powershell
+   # Option A: Interactive CLI prompt
+   C:\xampp\php\php.exe database/seeds/seed_admin.php
+
+   # Option B: CLI options (or set ADMIN_SEED_NAME / ADMIN_SEED_EMAIL / ADMIN_SEED_PASSWORD in local .env)
+   C:\xampp\php\php.exe database/seeds/seed_admin.php --name="CampusFix Admin" --email="admin@campusfix.local" --password="YourStrongPassword"
+   ```
+   Passwords are validated (minimum 8 non-whitespace characters) and hashed with `password_hash(..., PASSWORD_DEFAULT)`. Duplicate emails are skipped, and an additional active Admin is not created unless `--allow-additional` is explicitly passed.
+
+#### Expected Database Structure
+All tables use **InnoDB** and `utf8mb4_unicode_ci`:
+1. `users` — Reporter, Admin, and Technician accounts (`email` `UNIQUE`, `deleted_at` soft delete).
+2. `auth_tokens` — Hashed 7-day refresh tokens (`ON DELETE CASCADE` from `users`).
+3. `complaint_categories` — 6 seeded fixed categories (`created_at` only; `ON DELETE RESTRICT` from `complaints`).
+4. `complaints` — Facility complaints (`reporter_id` `SET NULL`, `created_by_admin_id` `RESTRICT`, `category_id` `RESTRICT`). Because MariaDB forbids `CHECK` constraints referencing an `ON DELETE SET NULL` column (`reporter_id`), creator mutual exclusivity (`reporter_id` XOR `created_by_admin_id`) is enforced at the database layer via `BEFORE INSERT` / `BEFORE UPDATE` triggers (`009_` and `010_`).
+5. `assignments` — One current assignment record per complaint (`complaint_id` `UNIQUE`, `ON DELETE CASCADE`).
+6. `completion_reports` — Technician completion reports with review state (`PENDING`, `APPROVED`, `REWORK_REQUESTED`).
+7. `notifications` — Per-recipient notification records with nullable `read_at`.
+8. `complaint_status_history` — Immutable complaint status transition log.
+- *(Internal tracking table)* `schema_migrations` — Tracks executed SQL migrations and batches.
 
 ### 4. Configure Apache VirtualHost & Hosts Entry
 1. Add a VirtualHost in XAMPP (`C:\xampp\apache\conf\extra\httpd-vhosts.conf`):
@@ -145,6 +179,17 @@ Update `.env` with a strong random `AUTH_TOKEN_SECRET` and your local MySQL cred
 3. Restart Apache from the XAMPP Control Panel.
 4. The API base URL will be:
    - `http://campusfix-api.local/api/v1` (e.g., health check: `GET http://campusfix-api.local/api/v1/health`)
+
+### 5. Run Verification Tests
+Run the self-contained PHP verification suites using XAMPP PHP:
+```powershell
+# Milestone 2 foundation & HTTP envelope tests (33 assertions)
+C:\xampp\php\php.exe tests/Milestone2FoundationTest.php
+
+# Milestone 3 PDO, migration, schema, constraint, and seeder tests (isolated + live MySQL)
+C:\xampp\php\php.exe tests/Milestone3DatabaseTest.php
+```
+> When MySQL is running, `Milestone3DatabaseTest.php` validates schema metadata, foreign keys, `ON DELETE` rules, indexes, triggers, and seeders inside a temporary `campusfix_test_m3` database (dropped automatically) and checks `campusfix_db`. When MySQL is stopped, isolated unit tests still run and live tests are reported as skipped.
 
 ---
 
