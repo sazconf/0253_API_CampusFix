@@ -21,9 +21,5 @@ CREATE TABLE complaints (
     CONSTRAINT fk_complaints_reporter_id FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_complaints_created_by_admin_id FOREIGN KEY (created_by_admin_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT fk_complaints_category_id FOREIGN KEY (category_id) REFERENCES complaint_categories (id) ON DELETE RESTRICT,
-    CONSTRAINT chk_complaints_status CHECK (status IN ('UNDER_REVIEW', 'ASSIGNED_IN_PROGRESS', 'COMPLETED', 'CLOSED')),
-    CONSTRAINT chk_complaints_creator_xor CHECK (
-        (reporter_id IS NOT NULL AND created_by_admin_id IS NULL)
-        OR (reporter_id IS NULL AND created_by_admin_id IS NOT NULL)
-    )
+    CONSTRAINT chk_complaints_status CHECK (status IN ('UNDER_REVIEW', 'ASSIGNED_IN_PROGRESS', 'COMPLETED', 'CLOSED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
