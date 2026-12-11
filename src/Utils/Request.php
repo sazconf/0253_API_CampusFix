@@ -25,6 +25,12 @@ final class Request
     /** @var array<string, mixed> */
     private array $files;
 
+    /** @var array<string, string> */
+    private array $routeParams = [];
+
+    /** @var array<string, mixed> */
+    private array $attributes = [];
+
     /**
      * @param array<string, mixed> $query
      * @param array<string, mixed> $body
@@ -42,7 +48,7 @@ final class Request
         $this->method = strtoupper($method);
         $this->uri = $uri;
         $this->path = self::normalizePath($uri);
-        $this->query = $query;
+        $this->query = self::mergeUriQuery($uri, $query);
         $this->body = $body;
         $this->headers = self::normalizeHeaders($headers);
         $this->files = $files;
@@ -176,6 +182,71 @@ final class Request
     public function files(): array
     {
         return $this->files;
+    }
+
+    /**
+     * Return a cloned Request populated with matched route parameters.
+     *
+     * @param array<string, string> $params
+     */
+    public function withRouteParams(array $params): self
+    {
+        $clone = clone $this;
+        $clone->routeParams = $params;
+        return $clone;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function routeParams(): array
+    {
+        return $this->routeParams;
+    }
+
+    public function routeParam(string $name, ?string $default = null): ?string
+    {
+        return $this->routeParams[$name] ?? $default;
+    }
+
+    /**
+     * Return a cloned Request carrying an attached middleware/request attribute.
+     */
+    public function withAttribute(string $key, mixed $value): self
+    {
+        $clone = clone $this;
+        $clone->attributes[$key] = $value;
+        return $clone;
+    }
+
+    public function attribute(string $key, mixed $default = null): mixed
+    {
+        return $this->attributes[$key] ?? $default;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function attributes(): array
+    {
+        return $this->attributes;
+    }
+
+    /**
+     * @param array<string, mixed> $explicitQuery
+     * @return array<string, mixed>
+     */
+    private static function mergeUriQuery(string $uri, array $explicitQuery): array
+    {
+        $queryString = parse_url($uri, PHP_URL_QUERY);
+        if (!is_string($queryString) || $queryString === '') {
+            return $explicitQuery;
+        }
+
+        $parsed = [];
+        parse_str($queryString, $parsed);
+
+        return array_merge($parsed, $explicitQuery);
     }
 
     private static function normalizePath(string $uri): string
