@@ -37,12 +37,12 @@
 - [x] Create migration for `completion_reports` (`CASCADE` from complaint, `technician_id`/`reviewed_by_admin_id` `RESTRICT`, `review_status VARCHAR(20) DEFAULT 'PENDING'`, `review_remark`, `reviewed_at`), `notifications` (`title VARCHAR(150)`, nullable `read_at`, `CASCADE` from user & complaint), and `complaint_status_history` (`CASCADE` from complaint, `changed_by_user_id` `RESTRICT`, `old_status`, `new_status`, `remark`, `created_at`) tables
 - [x] Add migration runner (`src/Database/MigrationRunner.php`, `database/migrate.php`), idempotent category seeder, and controlled out-of-band CLI Admin provisioning seeder (`database/seeds/seed_categories.php`, `database/seeds/seed_admin.php`) + Milestone 3 integration tests (`tests/Milestone3DatabaseTest.php`)
 
-### Milestone 4: API Routing & Response Conventions
-- [x] Implement centralized JSON API response and error handler (established in M2)
-- [ ] Implement specific domain exception classes / extended validation & conflict error helpers
-- [x] Implement HTTP request wrapper (JSON body, query params, multipart files, headers) (established in M2)
-- [ ] Implement modular router (`routes/api.php`) with middleware pipeline support
-- [ ] Extract dedicated CORS middleware and implement centralized input/file validation helpers
+### Milestone 4: API Routing & Validation
+- [x] Implement centralized JSON API response and error handler (`src/Utils/Response.php`, `src/Utils/ErrorHandler.php`, `src/Utils/HttpException.php`)
+- [x] Implement HTTP request wrapper with JSON/form bodies, query params, headers, Bearer token, immutable route params, and middleware attributes (`src/Utils/Request.php`)
+- [x] Implement lightweight modular API router (`src/Routing/Router.php`, `routes/api.php`) supporting `GET`/`POST`/`PATCH`/`PUT`/`DELETE`, `{param}` extraction, route groups, 404/405 differentiation, and static-over-param precedence
+- [x] Implement reusable FIFO middleware pipeline and extracted `CorsMiddleware` (`src/Middleware/MiddlewareInterface.php`, `src/Middleware/MiddlewarePipeline.php`, `src/Middleware/CorsMiddleware.php`)
+- [x] Implement reusable declarative request validation foundation (`src/Validators/Validator.php`, `src/Validators/ValidationResult.php`, `src/Validators/AbstractValidator.php`) + Milestone 4 tests (`tests/Milestone4RoutingValidationTest.php`)
 
 ### Milestone 5: Authentication & Authorization
 - [ ] Implement 15-minute JWT access token + 7-day hashed opaque refresh token utility and `auth_tokens` persistence (multi-session support, refresh rotation, logout revocation, account-deactivation bulk revocation)
@@ -137,3 +137,9 @@
 | 21 | M3 | `f92c943` | `feat: add complaint category and admin seeders` | `CategorySeeder`, `AdminSeeder`, CLI scripts, `.env.example` notes |
 | 22 | M3 | `0128ff5` | `fix: enforce complaint creator XOR via MariaDB triggers instead of CHECK` | Replaced incompatible `CHECK` on `SET NULL` column with triggers `009_`–`010_` |
 | 23 | M3 | `93068ff` | `test: add Milestone 3 database integration tests` | `tests/Milestone3DatabaseTest.php` (16 isolated + 106 live MySQL assertions) |
+| 24 | M3 | `09103b4` | `docs: document Milestone 3 database setup and progress` | `README.md` & `docs/ROADMAP.md` Milestone 3 setup guide |
+| 25 | M4 | `613d57f` | `feat: add middleware pipeline` | `MiddlewareInterface`, `MiddlewarePipeline`, `CorsMiddleware` |
+| 26 | M4 | `7bc76e7` | `feat: implement modular API router` | `Router` (verbs, `{param}`, groups, 404/405) & `Request` params/attributes |
+| 27 | M4 | `0881739` | `feat: implement reusable request validation` | `Validator`, `ValidationResult`, `AbstractValidator` |
+| 28 | M4 | `d55006d` | `refactor: integrate router with API application` | `routes/api.php` & refactored `Application` dispatcher |
+| 29 | M4 | `9bb7523` | `test: add Milestone 4 routing and validation tests` | `tests/Milestone4RoutingValidationTest.php` (50/50 assertions passing) |

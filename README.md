@@ -31,15 +31,17 @@ API_CampusFix/
 │   ├── sequence/               # PlantUML sequence diagrams
 │   └── wireframes/             # PlantUML UI wireframes
 ├── public/                     # Web server document root (front controller & .htaccess)
-├── routes/                     # API route definitions
+├── routes/
+│   └── api.php                 # Modular API route definitions (mounted under /api/v1)
 ├── src/
 │   ├── Controllers/            # HTTP request/response handlers
 │   ├── Database/               # MigrationRunner, CategorySeeder, AdminSeeder
-│   ├── Middleware/             # Authentication, role authorization, CORS
+│   ├── Middleware/             # MiddlewareInterface, MiddlewarePipeline, CorsMiddleware
 │   ├── Models/                 # PDO-based data access layer
+│   ├── Routing/                # Lightweight Router with route params, groups, 404/405 handling
 │   ├── Services/               # Business rules & transaction orchestration
-│   ├── Utils/                  # Helpers (Database PDO manager, Env, Config, Request, Response, Logger)
-│   └── Validators/             # Input & file validation rules
+│   ├── Utils/                  # Helpers (Database, Env, Config, Request, Response, Logger)
+│   └── Validators/             # Reusable Validator, ValidationResult, AbstractValidator
 ├── storage/
 │   ├── logs/                   # Runtime logs (ignored by Git)
 │   └── uploads/
@@ -188,8 +190,47 @@ C:\xampp\php\php.exe tests/Milestone2FoundationTest.php
 
 # Milestone 3 PDO, migration, schema, constraint, and seeder tests (isolated + live MySQL)
 C:\xampp\php\php.exe tests/Milestone3DatabaseTest.php
+
+# Milestone 4 modular routing, middleware pipeline, CORS, and validation tests (50 assertions)
+C:\xampp\php\php.exe tests/Milestone4RoutingValidationTest.php
 ```
 > When MySQL is running, `Milestone3DatabaseTest.php` validates schema metadata, foreign keys, `ON DELETE` rules, indexes, triggers, and seeders inside a temporary `campusfix_test_m3` database (dropped automatically) and checks `campusfix_db`. When MySQL is stopped, isolated unit tests still run and live tests are reported as skipped.
+
+---
+
+## API Routing, Middleware & Validation Architecture (Milestone 4)
+
+### 1. Modular Router (`src/Routing/Router.php` & `routes/api.php`)
+- Routes are registered in [routes/api.php](routes/api.php) and mounted inside `Application` under `Config::get('app.api_prefix', '/api/v1')`.
+- Supports `GET`, `POST`, `PATCH`, `PUT`, and `DELETE`, route groups (`$router->group('/prefix', $callback, $middleware)`), and `{param}` segments accessible via `$request->routeParam('id')`.
+- Static routes take precedence over parameterized routes on the same path, preventing conflicts such as `/complaints/summary` vs `/complaints/{id}`.
+- Unknown paths raise HTTP `404`; matched paths with an unsupported HTTP method raise HTTP `405` listing `allowed_methods`.
+
+**How to add a new API route:**
+```php
+// Inside routes/api.php
+$router->get('/example/{id}', [ExampleController::class, 'show'], [/* optional route middleware */]);
+```
+
+### 2. Middleware Execution Order (`src/Middleware/`)
+- `Application::handle()` executes `CorsMiddleware` via `MiddlewarePipeline` around `Router::dispatch()`.
+- `CorsMiddleware` short-circuits `OPTIONS` preflight requests with `204` + CORS headers (`Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers`) without bypassing future route authorization.
+- For matched routes, `Router::dispatch()` runs **global middleware → group middleware → route-specific middleware → controller handler** in FIFO order (and unwinds responses in LIFO order). Any `MiddlewareInterface` can attach request attributes (`$request->withAttribute(...)`) or short-circuit early.
+
+### 3. Reusable Request Validation (`src/Validators/`)
+Controllers and future feature validators (`AbstractValidator` subclasses) use `Validator::validateOrFail($request->body(), $rules)` to enforce rules (`required`, `optional`, `nullable`, `string`, `integer`/`int`, `boolean`/`bool`, `email`, `min:<n>`, `max:<n>`, `in:<v1,v2,...>`, `confirmed`) without silent type coercion of invalid inputs:
+```php
+$data = Validator::validateOrFail($request->body(), [
+    'title' => 'required|string|min:5|max:200',
+    'category_id' => 'required|integer|min:1',
+    'remark' => 'optional|nullable|string|max:500',
+]);
+```
+Validation failures throw `HttpException::unprocessableEntity()` (`422`) with field-grouped error arrays.
+
+### 4. Request, Response & Centralized Error Handling
+- `Request` decodes JSON once in `capture()` (`400` on malformed JSON, `[]` on empty bodies), parses URI/explicit query params, parses `application/x-www-form-urlencoded` and multipart `$_FILES`, normalizes headers, extracts Bearer tokens, and carries immutable `routeParams` and `attributes`.
+- All responses share the centralized JSON envelope (`success`, `message`, `data` or `errors`, and `meta.timestamp`). Unexpected exceptions are logged server-side and return sanitized `500 Internal server error.` payloads without exposing stack traces, SQL, or credentials when `APP_DEBUG=false`.
 
 ---
 
