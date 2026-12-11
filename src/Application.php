@@ -4,23 +4,27 @@ declare(strict_types=1);
 
 namespace App;
 
-use App\Controllers\HealthController;
+use App\Middleware\CorsMiddleware;
+use App\Middleware\MiddlewarePipeline;
+use App\Routing\Router;
 use App\Utils\Config;
 use App\Utils\Env;
 use App\Utils\ErrorHandler;
-use App\Utils\HttpException;
 use App\Utils\Logger;
 use App\Utils\Request;
 use App\Utils\Response;
+use RuntimeException;
 use Throwable;
 
 /**
- * Core CampusFix API bootstrap and request dispatcher.
+ * Core CampusFix API bootstrap, middleware execution, and router dispatcher.
  */
 final class Application
 {
     private string $basePath;
     private Logger $logger;
+    private Router $router;
+    private CorsMiddleware $corsMiddleware;
 
     public function __construct(string $basePath, bool $overrideEnv = false)
     {
@@ -37,6 +41,10 @@ final class Application
         $this->logger = new Logger(
             $this->basePath . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'logs' . DIRECTORY_SEPARATOR . 'app.log'
         );
+        $this->corsMiddleware = new CorsMiddleware();
+        $this->router = new Router();
+
+        $this->loadRoutes();
     }
 
     public function registerErrorHandlers(): void
@@ -44,15 +52,20 @@ final class Application
         ErrorHandler::register((bool) Config::get('app.debug', false), $this->logger);
     }
 
+    public function router(): Router
+    {
+        return $this->router;
+    }
+
     public function handle(Request $request): Response
     {
         try {
-            if ($request->method() === 'OPTIONS') {
-                return $this->withCorsHeaders(new Response(204, []), $request);
-            }
+            $pipeline = new MiddlewarePipeline([$this->corsMiddleware]);
 
-            $response = $this->dispatch($request);
-            return $this->withCorsHeaders($response, $request);
+            return $pipeline->process(
+                $request,
+                fn (Request $currentRequest): Response => $this->router->dispatch($currentRequest)
+            );
         } catch (Throwable $exception) {
             return $this->handleException($exception, $request);
         }
@@ -66,45 +79,22 @@ final class Application
             $this->logger
         );
 
-        return $this->withCorsHeaders($response, $request);
+        return $this->corsMiddleware->applyHeaders($response, $request);
     }
 
-    private function dispatch(Request $request): Response
+    private function loadRoutes(): void
     {
-        $apiPrefix = rtrim((string) Config::get('app.api_prefix', '/api/v1'), '/');
-        $healthPath = $apiPrefix . '/health';
-
-        if ($request->path() === $healthPath) {
-            if ($request->method() !== 'GET') {
-                throw HttpException::methodNotAllowed(
-                    'Method not allowed for health endpoint.',
-                    ['GET']
-                );
-            }
-
-            return (new HealthController())->check($request);
+        $routesPath = $this->basePath . DIRECTORY_SEPARATOR . 'routes' . DIRECTORY_SEPARATOR . 'api.php';
+        if (!is_file($routesPath)) {
+            throw new RuntimeException("API routes file not found: {$routesPath}");
         }
 
-        throw HttpException::notFound('Endpoint not found.');
-    }
-
-    private function withCorsHeaders(Response $response, ?Request $request = null): Response
-    {
-        $allowedOrigins = (array) Config::get('cors.allowed_origins', ['*']);
-        $requestOrigin = $request?->header('Origin');
-
-        $allowOrigin = '*';
-        if (!in_array('*', $allowedOrigins, true)) {
-            if ($requestOrigin !== null && in_array($requestOrigin, $allowedOrigins, true)) {
-                $allowOrigin = $requestOrigin;
-            } else {
-                $allowOrigin = (string) ($allowedOrigins[0] ?? '*');
-            }
+        $registrar = require $routesPath;
+        if (!is_callable($registrar)) {
+            throw new RuntimeException("API routes file must return a callable registrar: {$routesPath}");
         }
 
-        return $response
-            ->withHeader('Access-Control-Allow-Origin', $allowOrigin)
-            ->withHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
-            ->withHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+        $apiPrefix = '/' . trim((string) Config::get('app.api_prefix', '/api/v1'), '/');
+        $this->router->group($apiPrefix, $registrar);
     }
 }
