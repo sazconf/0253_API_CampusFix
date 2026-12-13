@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Controllers\AuthController;
 use App\Controllers\HealthController;
 use App\Routing\Router;
 
@@ -10,4 +11,9 @@ use App\Routing\Router;
  */
 return static function (Router $router): void {
     $router->get('/health', [HealthController::class, 'check']);
+
+    $router->group('/auth', static function (Router $auth): void {
+        $auth->post('/register', [AuthController::class, 'register']);
+        $auth->post('/login', [AuthController::class, 'login']);
+    });
 };
