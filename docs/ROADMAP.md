@@ -53,12 +53,12 @@
 - [x] Add authentication and authorization verification tests (`tests/Milestone5AuthenticationTest.php`, 71/71 assertions passing)
 
 ### Milestone 6: User Management (Admin)
-- [ ] Implement `UserModel` with filtering, active/soft-delete scopes
-- [ ] Implement `UserService` enforcing Admin protection rules (Admin accounts provisioned outside the app via controlled seeding/deployment; no Admin registration screen; normal user-management UI/API rejects creating Admin or promoting Reporter/Technician to Admin)
-- [ ] Implement Admin user listing and detail retrieval
-- [ ] Implement Admin Technician/Reporter creation and profile editing
-- [ ] Implement role switching (Reporter ↔ Technician), disable/reactivate, and soft deletion
-- [ ] Add user management tests
+- [x] Extend `UserModel` with search (`name`/`email`), `REPORTER`/`TECHNICIAN` role filtering, soft-delete exclusion, pagination, whitelisted updates, status toggling, and atomic soft deletion (`src/Models/UserModel.php`)
+- [x] Implement `UserService` enforcing Admin protection rules (Admin accounts provisioned outside the app; API rejects creating `ADMIN`, promoting `REPORTER`/`TECHNICIAN` to `ADMIN`, modifying/deleting existing `ADMIN` accounts, or mass-assigning protected fields; permanent reserved email enforcement)
+- [x] Implement Admin user listing, search, pagination, and detail retrieval (`GET /api/v1/users`, `GET /api/v1/users/{id}`)
+- [x] Implement Admin `TECHNICIAN`/`REPORTER` creation (`POST /api/v1/users`) and partial profile editing + `REPORTER` ↔ `TECHNICIAN` role switching (`PATCH /api/v1/users/{id}`)
+- [x] Implement transactional disable/reactivate (`PATCH /api/v1/users/{id}/status`) and soft deletion (`DELETE /api/v1/users/{id}`) with atomic refresh-token revocation via `AuthTokenModel::revokeAllForUser()`
+- [x] Add user management integration & rollback tests (`tests/Milestone6UserManagementTest.php`, 90/90 assertions passing)
 
 ### Milestone 7: Complaint Management
 - [ ] Implement authenticated `GET /api/v1/categories` endpoint (accessible to `REPORTER`, `ADMIN`, and `TECHNICIAN`; no category-management UI in v1.0)
@@ -149,3 +149,8 @@
 | 33 | M5 | `8230e6f` | `feat: implement refresh token rotation and logout` | Transactional `FOR UPDATE` rotation, single-session logout, `/auth/refresh`, `/auth/logout` |
 | 34 | M5 | `ff643d1` | `feat: add authentication and role middleware` | `AuthMiddleware` & `RoleMiddleware` enforcing canonical DB status and roles |
 | 35 | M5 | `36a7af9` | `test: add authentication and authorization tests` | `tests/Milestone5AuthenticationTest.php` (71/71 assertions passing) |
+| 36 | M5 | `c744bc1` | `docs: document Milestone 5 authentication` | `README.md` & `docs/ROADMAP.md` Milestone 5 guide |
+| 37 | M6 | `dbef786` | `feat: add user management data access` | `UserModel` listing, search, role filtering, pagination, update, status, soft delete |
+| 38 | M6 | `7b87a3f` | `feat: implement admin user management service` | `UserService` RBAC rules, mass-assignment guards, transactional token revocation |
+| 39 | M6 | `b907b0f` | `feat: add admin user management endpoints` | `UserController` & Admin-only `/api/v1/users` routes |
+| 40 | M6 | `a32cf39` | `test: add user management integration tests` | `tests/Milestone6UserManagementTest.php` (90/90 assertions passing) |

@@ -196,8 +196,11 @@ C:\xampp\php\php.exe tests/Milestone4RoutingValidationTest.php
 
 # Milestone 5 JWT, registration, login, refresh rotation, logout, and RBAC middleware tests (71 assertions)
 C:\xampp\php\php.exe tests/Milestone5AuthenticationTest.php
+
+# Milestone 6 Admin-only user management integration & transaction tests (90 assertions)
+C:\xampp\php\php.exe tests/Milestone6UserManagementTest.php
 ```
-> When MySQL is running, `Milestone3DatabaseTest.php` validates schema metadata, foreign keys, `ON DELETE` rules, indexes, triggers, and seeders inside a temporary `campusfix_test_m3` database (dropped automatically) and checks `campusfix_db`. `Milestone5AuthenticationTest.php` uses a temporary `campusfix_test_m5` database dropped automatically upon completion. When MySQL is stopped, isolated unit tests in M3 still run while live DB tests report skipped.
+> When MySQL is running, `Milestone3DatabaseTest.php`, `Milestone5AuthenticationTest.php`, and `Milestone6UserManagementTest.php` execute live database checks inside temporary databases (`campusfix_test_m3`, `campusfix_test_m5`, `campusfix_test_m6`) that are dropped automatically on completion without leaving test data in `campusfix_db`. When MySQL is stopped, isolated unit tests in M3 still run while live DB tests report skipped.
 
 ---
 
@@ -270,6 +273,88 @@ $router->get('/protected', [SomeController::class, 'index'], [
     new AuthMiddleware(),
     new RoleMiddleware(['ADMIN', 'TECHNICIAN']),
 ]);
+```
+
+---
+
+## User Management (Milestone 6 — Admin Only)
+
+All `/api/v1/users` endpoints require a valid Bearer JWT (`AuthMiddleware`) belonging to an active, non-deleted **`ADMIN`** user (`RoleMiddleware(['ADMIN'])`). Unauthenticated requests receive `401`; authenticated `REPORTER` or `TECHNICIAN` callers receive `403`.
+
+### 1. Endpoints
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/users` | List non-deleted `REPORTER` & `TECHNICIAN` users with `search`/`keyword`, `role` (`REPORTER`\|`TECHNICIAN`), `page`, and `per_page` (1–100, default 20) |
+| `POST` | `/api/v1/users` | Create a `REPORTER` or `TECHNICIAN` account (`password_hash(..., PASSWORD_DEFAULT)`); rejects `ADMIN` (`403`), duplicate emails (`409`), and internal fields (`422`) |
+| `GET` | `/api/v1/users/{id}` | View sanitized user details (`404` if missing/soft-deleted; `403` for `ADMIN` records) |
+| `PATCH` | `/api/v1/users/{id}` | Partially update `name`, `email`, and/or `role` (`REPORTER` ↔ `TECHNICIAN`); rejects `ADMIN` target/role (`403`), duplicate email (`409`), and direct `is_active`/`deleted_at` edits (`422`) |
+| `PATCH` | `/api/v1/users/{id}/status` | Enable/disable via `{"is_active": bool}`; disabling atomically sets `is_active = 0` and revokes all user refresh tokens via `AuthTokenModel::revokeAllForUser()`; rejects `ADMIN` (`403`) and soft-deleted targets (`409`) |
+| `DELETE` | `/api/v1/users/{id}` | Soft-deletes a `REPORTER` or `TECHNICIAN` atomically inside a transaction (`deleted_at = UTC`, `is_active = 0`, all refresh tokens revoked); preserves row and permanent email reservation (`409` on reuse or repeat delete; `403` for `ADMIN`) |
+
+### 2. Example Requests & Responses
+
+**Create Technician (`POST /api/v1/users`):**
+```json
+{
+  "name": "Sari Technician",
+  "email": "sari.tech@umy.ac.id",
+  "password": "StrongPassword123",
+  "role": "TECHNICIAN"
+}
+```
+Response (`201 Created`):
+```json
+{
+  "success": true,
+  "message": "User account created successfully.",
+  "data": {
+    "user": {
+      "id": 12,
+      "name": "Sari Technician",
+      "email": "sari.tech@umy.ac.id",
+      "role": "TECHNICIAN",
+      "is_active": true,
+      "created_at": "2026-12-14 05:20:00",
+      "updated_at": "2026-12-14 05:20:00"
+    }
+  },
+  "meta": {
+    "timestamp": "2026-12-14T05:20:00+00:00"
+  }
+}
+```
+
+**List & Filter Users (`GET /api/v1/users?search=sari&role=TECHNICIAN&page=1&per_page=20`):**
+```json
+{
+  "success": true,
+  "message": "Users retrieved successfully.",
+  "data": [
+    {
+      "id": 12,
+      "name": "Sari Technician",
+      "email": "sari.tech@umy.ac.id",
+      "role": "TECHNICIAN",
+      "is_active": true,
+      "created_at": "2026-12-14 05:20:00",
+      "updated_at": "2026-12-14 05:20:00"
+    }
+  ],
+  "meta": {
+    "timestamp": "2026-12-14T05:20:01+00:00",
+    "pagination": {
+      "page": 1,
+      "per_page": 20,
+      "total": 1,
+      "total_pages": 1
+    }
+  }
+}
+```
+
+**Disable Account (`PATCH /api/v1/users/12/status`):**
+```json
+{ "is_active": false }
 ```
 
 ---
