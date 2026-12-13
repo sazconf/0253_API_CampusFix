@@ -88,6 +88,14 @@ final class HttpException extends RuntimeException
     /**
      * @param array<int|string, mixed> $errors
      */
+    public static function conflict(string $message = 'Conflict.', array $errors = []): self
+    {
+        return new self($message, 409, $errors);
+    }
+
+    /**
+     * @param array<int|string, mixed> $errors
+     */
     public static function unprocessableEntity(string $message = 'Validation failed.', array $errors = []): self
     {
         return new self($message, 422, $errors);

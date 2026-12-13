@@ -24,6 +24,14 @@ return [
     'auth' => [
         'token_secret' => Env::get('AUTH_TOKEN_SECRET', ''),
         'token_ttl_seconds' => Env::getInt('AUTH_TOKEN_TTL_SECONDS', 86400),
+        'jwt_secret' => trim((string) Env::get('JWT_SECRET', '')) !== ''
+            ? trim((string) Env::get('JWT_SECRET', ''))
+            : (string) Env::get('AUTH_TOKEN_SECRET', ''),
+        'jwt_algorithm' => strtoupper(trim((string) Env::get('JWT_ALGORITHM', 'HS256'))),
+        'jwt_issuer' => trim((string) Env::get('JWT_ISSUER', rtrim((string) Env::get('APP_URL', 'http://campusfix-api.local'), '/'))),
+        'jwt_audience' => trim((string) Env::get('JWT_AUDIENCE', 'campusfix-client')),
+        'access_token_ttl_seconds' => Env::getInt('JWT_ACCESS_TTL_SECONDS', 900),
+        'refresh_token_ttl_seconds' => Env::getInt('REFRESH_TOKEN_TTL_SECONDS', 604800),
     ],
     'upload' => [
         'max_size_bytes' => Env::getInt('UPLOAD_MAX_SIZE_BYTES', 5242880),
