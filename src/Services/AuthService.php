@@ -121,6 +121,70 @@ final class AuthService
     }
 
     /**
+     * Atomically rotate a valid refresh token and issue a fresh JWT + refresh token pair.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function refresh(array $payload): array
+    {
+        $validated = Validator::validateOrFail($payload, [
+            'refresh_token' => 'required|string',
+        ]);
+
+        $tokenHash = hash('sha256', (string) $validated['refresh_token']);
+        $nowUtc = gmdate('Y-m-d H:i:s');
+
+        return Database::transaction(function () use ($tokenHash, $nowUtc): array {
+            $record = $this->tokens->findByTokenHash($tokenHash, true);
+            if ($record === null || $record['revoked_at'] !== null || (string) $record['expires_at'] <= $nowUtc) {
+                throw HttpException::unauthorized('Invalid or expired refresh token.');
+            }
+
+            $user = $this->users->findById((int) $record['user_id']);
+            if ($user === null || $user['deleted_at'] !== null || !(bool) ((int) $user['is_active'])) {
+                throw HttpException::unauthorized('Account is inactive or unavailable.');
+            }
+
+            if (!$this->tokens->revokeByIdAtomic((int) $record['id'], $nowUtc)) {
+                throw HttpException::unauthorized('Invalid or expired refresh token.');
+            }
+
+            return $this->issueSessionTokens($user);
+        }, $this->pdo);
+    }
+
+    /**
+     * Revoke only the current session's refresh token (leaving other sessions intact).
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function logout(array $payload, ?int $authenticatedUserId = null): void
+    {
+        $validated = Validator::validateOrFail($payload, [
+            'refresh_token' => 'required|string',
+        ]);
+
+        $tokenHash = hash('sha256', (string) $validated['refresh_token']);
+        $nowUtc = gmdate('Y-m-d H:i:s');
+
+        Database::transaction(function () use ($tokenHash, $nowUtc, $authenticatedUserId): void {
+            $record = $this->tokens->findByTokenHash($tokenHash, true);
+            if ($record === null || $record['revoked_at'] !== null) {
+                throw HttpException::unauthorized('Invalid or already revoked refresh token.');
+            }
+
+            if ($authenticatedUserId !== null && (int) $record['user_id'] !== $authenticatedUserId) {
+                throw HttpException::forbidden('Refresh token does not belong to the authenticated user.');
+            }
+
+            if (!$this->tokens->revokeByIdAtomic((int) $record['id'], $nowUtc)) {
+                throw HttpException::unauthorized('Invalid or already revoked refresh token.');
+            }
+        }, $this->pdo);
+    }
+
+    /**
      * Issue a new 15-minute JWT and persist a newly generated 7-day hashed refresh token.
      *
      * @param array<string, mixed> $user

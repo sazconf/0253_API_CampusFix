@@ -33,4 +33,21 @@ final class AuthController
 
         return Response::success($data, 'Login successful.', 200);
     }
+
+    public function refresh(Request $request): Response
+    {
+        $data = $this->authService->refresh($request->body());
+
+        return Response::success($data, 'Token refreshed successfully.', 200);
+    }
+
+    public function logout(Request $request): Response
+    {
+        $userIdAttr = $request->attribute('auth_user_id');
+        $authenticatedUserId = is_int($userIdAttr) ? $userIdAttr : null;
+
+        $this->authService->logout($request->body(), $authenticatedUserId);
+
+        return Response::success(null, 'Logout successful.', 200);
+    }
 }
