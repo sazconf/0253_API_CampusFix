@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\HealthController;
+use App\Controllers\UserController;
 use App\Middleware\AuthMiddleware;
+use App\Middleware\RoleMiddleware;
 use App\Routing\Router;
 
 /**
@@ -19,4 +21,13 @@ return static function (Router $router): void {
         $auth->post('/refresh', [AuthController::class, 'refresh']);
         $auth->post('/logout', [AuthController::class, 'logout'], [new AuthMiddleware()]);
     });
+
+    $router->group('/users', static function (Router $users): void {
+        $users->get('', [UserController::class, 'index']);
+        $users->post('', [UserController::class, 'store']);
+        $users->get('/{id}', [UserController::class, 'show']);
+        $users->patch('/{id}', [UserController::class, 'update']);
+        $users->patch('/{id}/status', [UserController::class, 'updateStatus']);
+        $users->delete('/{id}', [UserController::class, 'destroy']);
+    }, [new AuthMiddleware(), new RoleMiddleware(['ADMIN'])]);
 };
