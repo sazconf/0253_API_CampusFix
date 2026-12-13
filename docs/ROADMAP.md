@@ -45,12 +45,12 @@
 - [x] Implement reusable declarative request validation foundation (`src/Validators/Validator.php`, `src/Validators/ValidationResult.php`, `src/Validators/AbstractValidator.php`) + Milestone 4 tests (`tests/Milestone4RoutingValidationTest.php`)
 
 ### Milestone 5: Authentication & Authorization
-- [ ] Implement 15-minute JWT access token + 7-day hashed opaque refresh token utility and `auth_tokens` persistence (multi-session support, refresh rotation, logout revocation, account-deactivation bulk revocation)
-- [ ] Implement Reporter public registration (`POST /api/v1/auth/register`)
-- [ ] Implement login (`POST /api/v1/auth/login`), token refresh (`POST /api/v1/auth/refresh`), and logout (`POST /api/v1/auth/logout`)
-- [ ] Implement authentication middleware (`AuthMiddleware` validating Bearer JWT)
-- [ ] Implement role-based authorization middleware (`RoleMiddleware` for `REPORTER`, `ADMIN`, `TECHNICIAN`)
-- [ ] Add authentication endpoint verification tests
+- [x] Implement 15-minute JWT access token service via `firebase/php-jwt` (`src/Services/JwtService.php`) and 7-day SHA-256 hashed opaque refresh token persistence (`src/Models/AuthTokenModel.php` with atomic revocation & `revokeAllForUser()` helper)
+- [x] Implement Reporter public registration (`POST /api/v1/auth/register`) enforcing server-side `REPORTER` role assignment and rejecting `ADMIN`/`TECHNICIAN` registration attempts
+- [x] Implement login (`POST /api/v1/auth/login`), atomic transactional refresh-token rotation (`POST /api/v1/auth/refresh`), and single-session logout (`POST /api/v1/auth/logout`)
+- [x] Implement authentication middleware (`src/Middleware/AuthMiddleware.php`) validating Bearer JWT and active/non-deleted database user status
+- [x] Implement role-based authorization middleware (`src/Middleware/RoleMiddleware.php`) enforcing canonical database roles (`REPORTER`, `ADMIN`, `TECHNICIAN`)
+- [x] Add authentication and authorization verification tests (`tests/Milestone5AuthenticationTest.php`, 71/71 assertions passing)
 
 ### Milestone 6: User Management (Admin)
 - [ ] Implement `UserModel` with filtering, active/soft-delete scopes
@@ -143,3 +143,9 @@
 | 27 | M4 | `0881739` | `feat: implement reusable request validation` | `Validator`, `ValidationResult`, `AbstractValidator` |
 | 28 | M4 | `d55006d` | `refactor: integrate router with API application` | `routes/api.php` & refactored `Application` dispatcher |
 | 29 | M4 | `9bb7523` | `test: add Milestone 4 routing and validation tests` | `tests/Milestone4RoutingValidationTest.php` (50/50 assertions passing) |
+| 30 | M4 | `5d80418` | `docs: document Milestone 4 API infrastructure` | `README.md` & `docs/ROADMAP.md` Milestone 4 guide |
+| 31 | M5 | `881bcc2` | `feat: add JWT token service` | Installed `firebase/php-jwt` v7.3.1, added `JwtService`, `HttpException::conflict()`, config/env templates |
+| 32 | M5 | `a16f785` | `feat: implement user registration and login` | `UserModel`, `AuthTokenModel`, `AuthService`, `AuthController`, `/auth/register`, `/auth/login` |
+| 33 | M5 | `8230e6f` | `feat: implement refresh token rotation and logout` | Transactional `FOR UPDATE` rotation, single-session logout, `/auth/refresh`, `/auth/logout` |
+| 34 | M5 | `ff643d1` | `feat: add authentication and role middleware` | `AuthMiddleware` & `RoleMiddleware` enforcing canonical DB status and roles |
+| 35 | M5 | `36a7af9` | `test: add authentication and authorization tests` | `tests/Milestone5AuthenticationTest.php` (71/71 assertions passing) |

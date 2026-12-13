@@ -193,8 +193,11 @@ C:\xampp\php\php.exe tests/Milestone3DatabaseTest.php
 
 # Milestone 4 modular routing, middleware pipeline, CORS, and validation tests (50 assertions)
 C:\xampp\php\php.exe tests/Milestone4RoutingValidationTest.php
+
+# Milestone 5 JWT, registration, login, refresh rotation, logout, and RBAC middleware tests (71 assertions)
+C:\xampp\php\php.exe tests/Milestone5AuthenticationTest.php
 ```
-> When MySQL is running, `Milestone3DatabaseTest.php` validates schema metadata, foreign keys, `ON DELETE` rules, indexes, triggers, and seeders inside a temporary `campusfix_test_m3` database (dropped automatically) and checks `campusfix_db`. When MySQL is stopped, isolated unit tests still run and live tests are reported as skipped.
+> When MySQL is running, `Milestone3DatabaseTest.php` validates schema metadata, foreign keys, `ON DELETE` rules, indexes, triggers, and seeders inside a temporary `campusfix_test_m3` database (dropped automatically) and checks `campusfix_db`. `Milestone5AuthenticationTest.php` uses a temporary `campusfix_test_m5` database dropped automatically upon completion. When MySQL is stopped, isolated unit tests in M3 still run while live DB tests report skipped.
 
 ---
 
@@ -231,6 +234,43 @@ Validation failures throw `HttpException::unprocessableEntity()` (`422`) with fi
 ### 4. Request, Response & Centralized Error Handling
 - `Request` decodes JSON once in `capture()` (`400` on malformed JSON, `[]` on empty bodies), parses URI/explicit query params, parses `application/x-www-form-urlencoded` and multipart `$_FILES`, normalizes headers, extracts Bearer tokens, and carries immutable `routeParams` and `attributes`.
 - All responses share the centralized JSON envelope (`success`, `message`, `data` or `errors`, and `meta.timestamp`). Unexpected exceptions are logged server-side and return sanitized `500 Internal server error.` payloads without exposing stack traces, SQL, or credentials when `APP_DEBUG=false`.
+
+---
+
+## Authentication & Authorization (Milestone 5)
+
+### 1. Authentication Endpoints
+| Method | Endpoint | Auth | Behavior |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/register` | Public | Validates `name`, `email`, `password` + `password_confirmation`; hashes password with `PASSWORD_DEFAULT`; rejects duplicate emails (`409`); rejects non-`REPORTER` role (`403`); creates `REPORTER` only (`201`). |
+| `POST` | `/api/v1/auth/login` | Public | Authenticates active, non-deleted `REPORTER`, `ADMIN`, or `TECHNICIAN` via `password_verify()`; hides whether email exists on `401`; rejects inactive/soft-deleted accounts (`403`); issues 15m JWT + 7d refresh token (`200`). |
+| `POST` | `/api/v1/auth/refresh` | Public | Validates opaque `refresh_token`, verifies SHA-256 hash in `auth_tokens` with `SELECT ... FOR UPDATE`, revokes the presented token atomically, verifies active/non-deleted user, and issues a new token pair (`200`). |
+| `POST` | `/api/v1/auth/logout` | Bearer JWT | Revokes only the current session's `refresh_token` (`200`), keeping other concurrent sessions intact. |
+
+> **Admin Provisioning Reminder:** Admin accounts cannot be created via public registration or API calls. Always provision Admins out-of-band via `C:\xampp\php\php.exe database/seeds/seed_admin.php`.
+
+### 2. JWT & Refresh Token Configuration (`.env`)
+Configure the following variables in `.env` (see `.env.example`):
+- `JWT_SECRET` (minimum 32 chars for `HS256`; falls back to `AUTH_TOKEN_SECRET` if unset)
+- `JWT_ALGORITHM` (`HS256`, `HS384`, or `HS512`; default `HS256`)
+- `JWT_ISSUER` (default matches `APP_URL`, `http://campusfix-api.local`)
+- `JWT_AUDIENCE` (default `campusfix-client`)
+- `JWT_ACCESS_TTL_SECONDS` (default `900` = 15 minutes)
+- `REFRESH_TOKEN_TTL_SECONDS` (default `604800` = 7 days)
+
+Opaque refresh tokens (`bin2hex(random_bytes(32))`) are never stored raw in MySQL; only their `SHA-256` digests are stored in `auth_tokens`. Issued JWTs remain valid up to their 15-minute expiry (no JWT blacklist), while every protected endpoint checks current `is_active` and `deleted_at` status in MySQL.
+
+### 3. Authentication & Role Middleware
+- [AuthMiddleware](src/Middleware/AuthMiddleware.php) verifies `Authorization: Bearer <jwt>`, validates algorithm, signature, expiry, `iss`/`aud`, loads the user from `users`, enforces `is_active = 1` and `deleted_at IS NULL`, and attaches `auth_user`, `auth_user_id`, and canonical DB `auth_role` to `Request`. Returns `401` on invalid or inactive sessions.
+- [RoleMiddleware](src/Middleware/RoleMiddleware.php) accepts one or more canonical roles (`['REPORTER']`, `['ADMIN', 'TECHNICIAN']`), returning `401` if unauthenticated or `403` if the DB-backed `auth_role` lacks permission.
+
+```php
+// Example protected route in routes/api.php (added in later feature milestones):
+$router->get('/protected', [SomeController::class, 'index'], [
+    new AuthMiddleware(),
+    new RoleMiddleware(['ADMIN', 'TECHNICIAN']),
+]);
+```
 
 ---
 
