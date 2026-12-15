@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AuthController;
+use App\Controllers\CategoryController;
 use App\Controllers\HealthController;
 use App\Controllers\UserController;
 use App\Middleware\AuthMiddleware;
@@ -21,6 +22,11 @@ return static function (Router $router): void {
         $auth->post('/refresh', [AuthController::class, 'refresh']);
         $auth->post('/logout', [AuthController::class, 'logout'], [new AuthMiddleware()]);
     });
+
+    $router->get('/categories', [CategoryController::class, 'index'], [
+        new AuthMiddleware(),
+        new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN']),
+    ]);
 
     $router->group('/users', static function (Router $users): void {
         $users->get('', [UserController::class, 'index']);
