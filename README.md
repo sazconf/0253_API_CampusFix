@@ -199,8 +199,11 @@ C:\xampp\php\php.exe tests/Milestone5AuthenticationTest.php
 
 # Milestone 6 Admin-only user management integration & transaction tests (90 assertions)
 C:\xampp\php\php.exe tests/Milestone6UserManagementTest.php
+
+# Milestone 7 authenticated complaint categories retrieval tests (20 assertions)
+C:\xampp\php\php.exe tests/Milestone7CategoriesTest.php
 ```
-> When MySQL is running, `Milestone3DatabaseTest.php`, `Milestone5AuthenticationTest.php`, and `Milestone6UserManagementTest.php` execute live database checks inside temporary databases (`campusfix_test_m3`, `campusfix_test_m5`, `campusfix_test_m6`) that are dropped automatically on completion without leaving test data in `campusfix_db`. When MySQL is stopped, isolated unit tests in M3 still run while live DB tests report skipped.
+> When MySQL is running, `Milestone3DatabaseTest.php`, `Milestone5AuthenticationTest.php`, `Milestone6UserManagementTest.php`, and `Milestone7CategoriesTest.php` execute live database checks inside temporary databases (`campusfix_test_m3`, `campusfix_test_m5`, `campusfix_test_m6`, `campusfix_test_m7`) that are dropped automatically on completion without leaving test data in `campusfix_db`. When MySQL is stopped, isolated unit tests in M3 still run while live DB tests report skipped.
 
 ---
 
@@ -356,6 +359,14 @@ Response (`201 Created`):
 ```json
 { "is_active": false }
 ```
+
+---
+
+## Predefined Complaint Categories
+
+- **`GET /api/v1/categories`** — Accessible to all authenticated active roles (`REPORTER`, `ADMIN`, `TECHNICIAN`; returns `401` if unauthenticated).
+- Queries `complaint_categories` ordered deterministically by `id ASC` and returns `id`, `name`, and `description` for the 6 predefined seeded categories.
+- Read-only in v1.0 (`POST`/`PATCH`/`PUT`/`DELETE` return `405`, preserving `ON DELETE RESTRICT`).
 
 ---
 

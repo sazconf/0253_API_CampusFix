@@ -61,7 +61,7 @@
 - [x] Add user management integration & rollback tests (`tests/Milestone6UserManagementTest.php`, 90/90 assertions passing)
 
 ### Milestone 7: Complaint Management
-- [ ] Implement authenticated `GET /api/v1/categories` endpoint (accessible to `REPORTER`, `ADMIN`, and `TECHNICIAN`; no category-management UI in v1.0)
+- [x] Implement authenticated `GET /api/v1/categories` endpoint (accessible to `REPORTER`, `ADMIN`, and `TECHNICIAN`; no category-management UI in v1.0) (`CategoryModel`, `CategoryController`, `Milestone7CategoriesTest.php`)
 - [ ] Implement secure image upload & authenticated private image serving utility (JPEG/PNG/WebP, max 5 MB, MIME/size/content validation, private storage directory)
 - [ ] Implement `ComplaintModel` and `ComplaintService` (validating `category_id` against `complaint_categories`, recording initial `UNDER_REVIEW` status history, and preserving history on ordinary edits without status changes)
 - [ ] Implement Reporter complaint submission (with mandatory category and optional photo) and own-complaint listing/detail with combined `AND` filtering (keyword, status, category)
@@ -154,3 +154,6 @@
 | 38 | M6 | `7b87a3f` | `feat: implement admin user management service` | `UserService` RBAC rules, mass-assignment guards, transactional token revocation |
 | 39 | M6 | `b907b0f` | `feat: add admin user management endpoints` | `UserController` & Admin-only `/api/v1/users` routes |
 | 40 | M6 | `a32cf39` | `test: add user management integration tests` | `tests/Milestone6UserManagementTest.php` (90/90 assertions passing) |
+| 41 | M6 | `9eeba2d` | `docs: document Milestone 6 user management` | `README.md` & `docs/ROADMAP.md` Milestone 6 guide |
+| 42 | M7 | `0cc1163` | `feat: add authenticated complaint categories endpoint` | `CategoryModel`, `CategoryController`, `GET /api/v1/categories` |
+| 43 | M7 | `ca41da9` | `test: add category API tests` | `tests/Milestone7CategoriesTest.php` (20/20 assertions passing) |
