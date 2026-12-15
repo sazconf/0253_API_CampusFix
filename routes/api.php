@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\CategoryController;
+use App\Controllers\ComplaintController;
 use App\Controllers\HealthController;
 use App\Controllers\UserController;
 use App\Middleware\AuthMiddleware;
@@ -27,6 +28,24 @@ return static function (Router $router): void {
         new AuthMiddleware(),
         new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN']),
     ]);
+
+    $router->group('/complaints', static function (Router $complaints): void {
+        $complaints->get('', [ComplaintController::class, 'index'], [
+            new RoleMiddleware(['REPORTER', 'ADMIN']),
+        ]);
+        $complaints->post('', [ComplaintController::class, 'store'], [
+            new RoleMiddleware(['REPORTER', 'ADMIN']),
+        ]);
+        $complaints->get('/{id}', [ComplaintController::class, 'show'], [
+            new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN']),
+        ]);
+        $complaints->patch('/{id}', [ComplaintController::class, 'update'], [
+            new RoleMiddleware(['ADMIN']),
+        ]);
+        $complaints->delete('/{id}', [ComplaintController::class, 'destroy'], [
+            new RoleMiddleware(['ADMIN']),
+        ]);
+    }, [new AuthMiddleware()]);
 
     $router->group('/users', static function (Router $users): void {
         $users->get('', [UserController::class, 'index']);
