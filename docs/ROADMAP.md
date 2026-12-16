@@ -62,7 +62,7 @@
 
 ### Milestone 7: Complaint Management
 - [x] Implement authenticated `GET /api/v1/categories` endpoint (accessible to `REPORTER`, `ADMIN`, and `TECHNICIAN`; no category-management UI in v1.0) (`CategoryModel`, `CategoryController`, `Milestone7CategoriesTest.php`)
-- [ ] Implement secure image upload (`src/Utils/ImageStorage.php` completed in M8) & authenticated private image serving utility (JPEG/PNG/WebP, max 5 MB, MIME/size/content validation, private storage directory)
+- [x] Implement secure image upload (`src/Utils/ImageStorage.php`) & authenticated private image serving utility (`GET /api/v1/complaints/{id}/photo`, `GET /api/v1/completion-reports/{id}/photo`, `Response::binary()`) (JPEG/PNG/WebP, max 5 MB, MIME/size/content validation, private storage directory)
 - [x] Implement `ComplaintModel`, `ComplaintStatusHistoryModel`, `NotificationModel`, `NotificationService`, and `ComplaintService` (validating `category_id` against `complaint_categories`, recording initial `UNDER_REVIEW` status history, and preserving history on ordinary edits without status changes)
 - [x] Implement Reporter complaint submission (with mandatory category and optional photo) and own-complaint listing/detail with combined `AND` filtering (keyword, status, category)
 - [x] Implement Admin complaint CRUDS (including creating complaints without a Reporter, selecting/changing mandatory category, and combined `AND` filtering by keyword, status, and category)
@@ -77,19 +77,19 @@
 - [x] Add assignment tests (`tests/Milestone9AssignmentTest.php`, 33/33 assertions passing)
 
 ### Milestone 9: Completion Reports
-- [ ] Implement `CompletionReportModel` (preserving multiple historical completion reports per complaint with `review_status` `PENDING`/`APPROVED`/`REWORK_REQUESTED`)
-- [ ] Implement `CompletionReportService` (mandatory JPEG/PNG/WebP photo <= 5 MB, mandatory remark, assigned-Technician check, no auto-status change, supports resubmission after Admin rework)
-- [ ] Implement Technician completion report submission endpoint (`POST /api/v1/complaints/{id}/completion-report`)
-- [ ] Implement Admin/Reporter/Technician completion report retrieval & authenticated image serving endpoints
-- [ ] Add completion report tests
+- [x] Implement `CompletionReportModel` (preserving multiple historical completion reports per complaint with `review_status` `PENDING`/`APPROVED`/`REWORK_REQUESTED`)
+- [x] Implement `CompletionWorkflowService` (mandatory JPEG/PNG/WebP photo <= 5 MB, mandatory remark, assigned-Technician check, no auto-status change, supports resubmission after Admin rework)
+- [x] Implement Technician completion report submission endpoint (`POST /api/v1/complaints/{id}/completion-report`)
+- [x] Implement Admin/Reporter/Technician completion report retrieval & authenticated image serving endpoints (`GET /complaints/{id}/completion-reports`, `/complaints/{id}/photo`, `/completion-reports/{id}/photo`)
+- [x] Add completion report tests (`tests/Milestone10CompletionWorkflowTest.php`, 52/52 assertions passing)
 
 ### Milestone 10: Status Management & Business Rules
-- [ ] Implement `ComplaintStatusHistoryModel` (immutable history; initial status + every status transition; no history row for ordinary edits without status changes)
-- [ ] Implement status transition state machine (`UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` / `CLOSED`; `ASSIGNED_IN_PROGRESS` → `COMPLETED` / `CLOSED`)
-- [ ] Implement Admin rework request endpoint (`POST /api/v1/complaints/{id}/rework` setting `review_status = REWORK_REQUESTED` with mandatory `review_remark`, `reviewed_by_admin_id`, `reviewed_at`, keeping status `ASSIGNED_IN_PROGRESS`)
-- [ ] Enforce mandatory Admin remark when closing a complaint and immutability of terminal states (`COMPLETED`, `CLOSED`)
-- [ ] Implement Admin status review/update endpoint and history endpoint
-- [ ] Add status transition and business rule tests
+- [x] Implement `ComplaintStatusHistoryModel` (immutable history; initial status + every status transition; no history row for ordinary edits without status changes)
+- [x] Implement status transition state machine (`UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` / `CLOSED`; `ASSIGNED_IN_PROGRESS` → `COMPLETED` / `CLOSED`)
+- [x] Implement Admin rework request endpoint (`POST /api/v1/complaints/{id}/rework` setting `review_status = REWORK_REQUESTED` with mandatory `review_remark`, `reviewed_by_admin_id`, `reviewed_at`, keeping status `ASSIGNED_IN_PROGRESS`)
+- [x] Enforce mandatory Admin remark when closing a complaint and immutability of terminal states (`COMPLETED`, `CLOSED`)
+- [x] Implement Admin status review/update endpoint and history endpoint (`PATCH /complaints/{id}/status`, `GET /complaints/{id}/history`)
+- [x] Add status transition and business rule tests (`tests/Milestone10CompletionWorkflowTest.php`)
 
 ### Milestone 11: Notifications
 - [ ] Implement `NotificationModel` and `NotificationService` (supporting nullable `read_at` and per-recipient records)
@@ -166,3 +166,7 @@
 | 50 | M9 | `2478b92` | `feat: implement technician assignment and reassignment` | `AssignmentModel`, `AssignmentService` (in-place single assignment + notifications) |
 | 51 | M9 | `f523fd7` | `feat: add technician assigned task endpoint` | `AssignmentController`, `/complaints/{id}/assign`, `/technician/tasks` |
 | 52 | M9 | `1e6e20c` | `test: add assignment and task isolation tests` | `tests/Milestone9AssignmentTest.php` (33/33 assertions passing) |
+| 53 | M9 | `3c771e9` | `docs: document assignment workflow` | `README.md` & `docs/ROADMAP.md` assignment notes |
+| 54 | M10 | `c06feff` | `feat: add authenticated private image serving` | `Response::binary()` raw streaming helper |
+| 55 | M10 | `5c7f7d4` | `feat: implement completion report, review, rework, and status workflow` | `CompletionWorkflowService`, `CompletionWorkflowController`, 7 M10 routes |
+| 56 | M10 | `c4de5fa` | `test: add completion workflow integration tests` | `tests/Milestone10CompletionWorkflowTest.php` (52/52 assertions passing) |

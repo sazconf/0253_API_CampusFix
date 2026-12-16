@@ -208,8 +208,11 @@ C:\xampp\php\php.exe tests/Milestone8ComplaintManagementTest.php
 
 # Milestone 9 technician assignment, reassignment, and task isolation tests (33 assertions)
 C:\xampp\php\php.exe tests/Milestone9AssignmentTest.php
+
+# Milestone 10 completion reports, rework, status workflow, history, and private image serving tests (52 assertions)
+C:\xampp\php\php.exe tests/Milestone10CompletionWorkflowTest.php
 ```
-> When MySQL is running, `Milestone3DatabaseTest.php`, `Milestone5AuthenticationTest.php`, `Milestone6UserManagementTest.php`, and `Milestone7CategoriesTest.php` execute live database checks inside temporary databases (`campusfix_test_m3`, `campusfix_test_m5`, `campusfix_test_m6`, `campusfix_test_m7`) that are dropped automatically on completion without leaving test data in `campusfix_db`. When MySQL is stopped, isolated unit tests in M3 still run while live DB tests report skipped.
+> When MySQL is running, live test suites (`Milestone3`, `Milestone5`–`Milestone10`) run in isolated temporary databases (`campusfix_test_m*`) and temporary upload directories that are deleted automatically on completion. When MySQL is stopped, isolated unit tests in M3 still run while live DB checks report skipped.
 
 ---
 
@@ -393,6 +396,20 @@ Response (`201 Created`):
 
 - **`POST /api/v1/complaints/{id}/assign` (`ADMIN`):** Assigns or reassigns an active, non-deleted `TECHNICIAN` inside a database transaction (`FOR UPDATE`). Enforces `ASSIGNMENTS.complaint_id` uniqueness by inserting on first assignment and updating the same row in place on reassignment, transitioning `UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` (logging status history and notifying the associated Reporter if non-null), notifying the newly assigned Technician, and notifying the previously assigned Technician when reassigned. Rejects terminal (`COMPLETED`/`CLOSED`) complaints (`409`) and ineligible users (`422`).
 - **`GET /api/v1/technician/tasks` (`TECHNICIAN`):** Lists paginated active `ASSIGNED_IN_PROGRESS` tasks assigned strictly to the authenticated Technician (including category and complaint metadata), excluding reassigned, `COMPLETED`, and `CLOSED` complaints.
+
+---
+
+## Completion Reports, Status Transitions, History & Private Image Serving
+
+| Method | Endpoint | Access | Behavior |
+|---|---|---|---|
+| `POST` | `/api/v1/complaints/{id}/completion-report` | `TECHNICIAN` (assigned) | Submits mandatory `remark` and mandatory JPEG/PNG/WebP `photo` (≤ 5 MB) while `ASSIGNED_IN_PROGRESS`; preserves historical reports, notifies active Admins, and keeps complaint status `ASSIGNED_IN_PROGRESS` (auto-cleans file on DB error). |
+| `GET` | `/api/v1/complaints/{id}/completion-reports` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Returns chronological completion report history enforcing role ownership/assignment rules without exposing server file paths. |
+| `POST` | `/api/v1/complaints/{id}/rework` | `ADMIN` | Requires non-empty `remark`; marks latest `PENDING` report `REWORK_REQUESTED` with `reviewed_by_admin_id` & `reviewed_at`; keeps complaint `ASSIGNED_IN_PROGRESS` (no status history row) and notifies assigned Technician. |
+| `PATCH` | `/api/v1/complaints/{id}/status` | `ADMIN` | Transitions to `COMPLETED` (from `ASSIGNED_IN_PROGRESS` with a `PENDING` report, approving it) or `CLOSED` (from `UNDER_REVIEW` or `ASSIGNED_IN_PROGRESS`, mandatory `remark`), logs `complaint_status_history`, notifies Reporter if non-null, and blocks reopening terminal states (`409`). |
+| `GET` | `/api/v1/complaints/{id}/history` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Returns chronological immutable status history for authorized callers. |
+| `GET` | `/api/v1/complaints/{id}/photo` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Streams stored private complaint photo via `Response::binary()` (`X-Content-Type-Options: nosniff`, traversal-safe, role/ownership scoped). |
+| `GET` | `/api/v1/completion-reports/{id}/photo` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Streams stored private completion report photo via `Response::binary()` under complaint authorization. |
 
 ---
 
