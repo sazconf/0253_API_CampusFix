@@ -6,6 +6,7 @@ use App\Controllers\AssignmentController;
 use App\Controllers\AuthController;
 use App\Controllers\CategoryController;
 use App\Controllers\ComplaintController;
+use App\Controllers\CompletionWorkflowController;
 use App\Controllers\HealthController;
 use App\Controllers\UserController;
 use App\Middleware\AuthMiddleware;
@@ -49,7 +50,30 @@ return static function (Router $router): void {
         $complaints->post('/{id}/assign', [AssignmentController::class, 'assign'], [
             new RoleMiddleware(['ADMIN']),
         ]);
+        $complaints->post('/{id}/completion-report', [CompletionWorkflowController::class, 'submitReport'], [
+            new RoleMiddleware(['TECHNICIAN']),
+        ]);
+        $complaints->get('/{id}/completion-reports', [CompletionWorkflowController::class, 'listReports'], [
+            new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN']),
+        ]);
+        $complaints->patch('/{id}/status', [CompletionWorkflowController::class, 'updateStatus'], [
+            new RoleMiddleware(['ADMIN']),
+        ]);
+        $complaints->post('/{id}/rework', [CompletionWorkflowController::class, 'requestRework'], [
+            new RoleMiddleware(['ADMIN']),
+        ]);
+        $complaints->get('/{id}/history', [CompletionWorkflowController::class, 'history'], [
+            new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN']),
+        ]);
+        $complaints->get('/{id}/photo', [CompletionWorkflowController::class, 'complaintPhoto'], [
+            new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN']),
+        ]);
     }, [new AuthMiddleware()]);
+
+    $router->get('/completion-reports/{id}/photo', [CompletionWorkflowController::class, 'completionReportPhoto'], [
+        new AuthMiddleware(),
+        new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN']),
+    ]);
 
     $router->get('/technician/tasks', [AssignmentController::class, 'tasks'], [
         new AuthMiddleware(),
