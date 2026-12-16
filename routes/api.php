@@ -8,6 +8,7 @@ use App\Controllers\CategoryController;
 use App\Controllers\ComplaintController;
 use App\Controllers\CompletionWorkflowController;
 use App\Controllers\HealthController;
+use App\Controllers\NotificationController;
 use App\Controllers\UserController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\RoleMiddleware;
@@ -74,6 +75,11 @@ return static function (Router $router): void {
         new AuthMiddleware(),
         new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN']),
     ]);
+
+    $router->group('/notifications', static function (Router $notifications): void {
+        $notifications->get('', [NotificationController::class, 'index']);
+        $notifications->patch('/{id}/read', [NotificationController::class, 'markRead']);
+    }, [new AuthMiddleware(), new RoleMiddleware(['REPORTER', 'ADMIN', 'TECHNICIAN'])]);
 
     $router->get('/technician/tasks', [AssignmentController::class, 'tasks'], [
         new AuthMiddleware(),
