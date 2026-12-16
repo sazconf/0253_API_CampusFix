@@ -62,12 +62,12 @@
 
 ### Milestone 7: Complaint Management
 - [x] Implement authenticated `GET /api/v1/categories` endpoint (accessible to `REPORTER`, `ADMIN`, and `TECHNICIAN`; no category-management UI in v1.0) (`CategoryModel`, `CategoryController`, `Milestone7CategoriesTest.php`)
-- [ ] Implement secure image upload & authenticated private image serving utility (JPEG/PNG/WebP, max 5 MB, MIME/size/content validation, private storage directory)
-- [ ] Implement `ComplaintModel` and `ComplaintService` (validating `category_id` against `complaint_categories`, recording initial `UNDER_REVIEW` status history, and preserving history on ordinary edits without status changes)
-- [ ] Implement Reporter complaint submission (with mandatory category and optional photo) and own-complaint listing/detail with combined `AND` filtering (keyword, status, category)
-- [ ] Implement Admin complaint CRUDS (including creating complaints without a Reporter, selecting/changing mandatory category, and combined `AND` filtering by keyword, status, and category)
-- [ ] Implement safe complaint hard-deletion (Admin confirmation, cascading dependent records, and deleting complaint-linked image files inside a transaction)
-- [ ] Add complaint management tests
+- [ ] Implement secure image upload (`src/Utils/ImageStorage.php` completed in M8) & authenticated private image serving utility (JPEG/PNG/WebP, max 5 MB, MIME/size/content validation, private storage directory)
+- [x] Implement `ComplaintModel`, `ComplaintStatusHistoryModel`, `NotificationModel`, `NotificationService`, and `ComplaintService` (validating `category_id` against `complaint_categories`, recording initial `UNDER_REVIEW` status history, and preserving history on ordinary edits without status changes)
+- [x] Implement Reporter complaint submission (with mandatory category and optional photo) and own-complaint listing/detail with combined `AND` filtering (keyword, status, category)
+- [x] Implement Admin complaint CRUDS (including creating complaints without a Reporter, selecting/changing mandatory category, and combined `AND` filtering by keyword, status, and category)
+- [x] Implement safe complaint hard-deletion (Admin confirmation, cascading dependent records, and deleting unreferenced complaint-linked image files)
+- [x] Add complaint management tests (`tests/Milestone8ComplaintManagementTest.php`, 38/38 assertions passing)
 
 ### Milestone 8: Technician Assignments
 - [ ] Implement `AssignmentModel` enforcing one current assignment record per complaint (`complaint_id` `UNIQUE`; insert on first assignment, update in place on reassignment)
@@ -157,3 +157,8 @@
 | 41 | M6 | `9eeba2d` | `docs: document Milestone 6 user management` | `README.md` & `docs/ROADMAP.md` Milestone 6 guide |
 | 42 | M7 | `0cc1163` | `feat: add authenticated complaint categories endpoint` | `CategoryModel`, `CategoryController`, `GET /api/v1/categories` |
 | 43 | M7 | `ca41da9` | `test: add category API tests` | `tests/Milestone7CategoriesTest.php` (20/20 assertions passing) |
+| 44 | M7 | `5154fd2` | `docs: document category retrieval API` | `README.md` & `docs/ROADMAP.md` category API notes |
+| 45 | M8 | `8315397` | `feat: add secure complaint image upload` | `src/Utils/ImageStorage.php` (private storage, MIME/content/size guards) |
+| 46 | M8 | `4eda48d` | `feat: implement complaint management data access` | `ComplaintModel`, `ComplaintStatusHistoryModel`, `CompletionReportModel`, `NotificationModel`, `NotificationService` |
+| 47 | M8 | `4e399b1` | `feat: add complaint submission, tracking, and admin CRUD endpoints` | `ComplaintService`, `ComplaintController`, `/api/v1/complaints` routes |
+| 48 | M8 | `7160b38` | `test: add complaint management integration tests` | `tests/Milestone8ComplaintManagementTest.php` (38/38 assertions passing) |

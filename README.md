@@ -202,6 +202,9 @@ C:\xampp\php\php.exe tests/Milestone6UserManagementTest.php
 
 # Milestone 7 authenticated complaint categories retrieval tests (20 assertions)
 C:\xampp\php\php.exe tests/Milestone7CategoriesTest.php
+
+# Milestone 8 complaint submission, photo upload, combined AND filters, and Admin CRUD tests (38 assertions)
+C:\xampp\php\php.exe tests/Milestone8ComplaintManagementTest.php
 ```
 > When MySQL is running, `Milestone3DatabaseTest.php`, `Milestone5AuthenticationTest.php`, `Milestone6UserManagementTest.php`, and `Milestone7CategoriesTest.php` execute live database checks inside temporary databases (`campusfix_test_m3`, `campusfix_test_m5`, `campusfix_test_m6`, `campusfix_test_m7`) that are dropped automatically on completion without leaving test data in `campusfix_db`. When MySQL is stopped, isolated unit tests in M3 still run while live DB tests report skipped.
 
@@ -367,6 +370,19 @@ Response (`201 Created`):
 - **`GET /api/v1/categories`** — Accessible to all authenticated active roles (`REPORTER`, `ADMIN`, `TECHNICIAN`; returns `401` if unauthenticated).
 - Queries `complaint_categories` ordered deterministically by `id ASC` and returns `id`, `name`, and `description` for the 6 predefined seeded categories.
 - Read-only in v1.0 (`POST`/`PATCH`/`PUT`/`DELETE` return `405`, preserving `ON DELETE RESTRICT`).
+
+---
+
+## Complaint Management
+
+### 1. Endpoints
+| Method | Endpoint | Roles | Behavior |
+|---|---|---|---|
+| `GET` | `/api/v1/complaints` | `REPORTER`, `ADMIN` | `REPORTER` sees only own submitted complaints; `ADMIN` sees all; supports combined `AND` filtering (`search`/`keyword`, `status`, `category_id`) and pagination (`page`, `per_page`). |
+| `POST` | `/api/v1/complaints` | `REPORTER`, `ADMIN` | `REPORTER` sets `reporter_id = authUserId, created_by_admin_id = NULL`; `ADMIN` sets `reporter_id = NULL, created_by_admin_id = authUserId` (XOR preserved). Validates `category_id`, `title`, `description`, `location`, optional JPEG/PNG/WebP photo (≤ 5 MB, actual image check via `finfo` + `getimagesize`), starts as `UNDER_REVIEW`, records initial `complaint_status_history`, and notifies active Admins. |
+| `GET` | `/api/v1/complaints/{id}` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Returns complaint details, category, assignment info, and completion reports (own only for `REPORTER`, currently assigned only for `TECHNICIAN`, all for `ADMIN`). Never leaks server `photo_path`. |
+| `PATCH` | `/api/v1/complaints/{id}` | `ADMIN` | Updates permitted fields (`category_id`, `title`, `description`, `location`) without altering status history. |
+| `DELETE` | `/api/v1/complaints/{id}` | `ADMIN` | Hard-deletes complaint inside transaction (cascading dependent records) and removes unreferenced uploaded images from private storage. |
 
 ---
 
