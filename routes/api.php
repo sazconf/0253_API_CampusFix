@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Controllers\AssignmentController;
 use App\Controllers\AuthController;
 use App\Controllers\CategoryController;
 use App\Controllers\ComplaintController;
@@ -45,7 +46,15 @@ return static function (Router $router): void {
         $complaints->delete('/{id}', [ComplaintController::class, 'destroy'], [
             new RoleMiddleware(['ADMIN']),
         ]);
+        $complaints->post('/{id}/assign', [AssignmentController::class, 'assign'], [
+            new RoleMiddleware(['ADMIN']),
+        ]);
     }, [new AuthMiddleware()]);
+
+    $router->get('/technician/tasks', [AssignmentController::class, 'tasks'], [
+        new AuthMiddleware(),
+        new RoleMiddleware(['TECHNICIAN']),
+    ]);
 
     $router->group('/users', static function (Router $users): void {
         $users->get('', [UserController::class, 'index']);
