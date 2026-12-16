@@ -17,18 +17,44 @@ final class Response
     /** @var array<string, string> */
     private array $headers;
 
+    private ?string $rawBody = null;
+
     /**
      * @param array<string, mixed> $payload
      * @param array<string, string> $headers
      */
-    public function __construct(int $statusCode, array $payload, array $headers = [])
+    public function __construct(int $statusCode, array $payload, array $headers = [], ?string $rawBody = null)
     {
         $this->statusCode = $statusCode;
         $this->payload = $payload;
-        $this->headers = array_merge(
-            ['Content-Type' => 'application/json; charset=utf-8'],
-            $headers
-        );
+        $this->rawBody = $rawBody;
+        $this->headers = $rawBody !== null
+            ? $headers
+            : array_merge(['Content-Type' => 'application/json; charset=utf-8'], $headers);
+    }
+
+    /**
+     * Build a binary file download/inline streaming response for authenticated private images.
+     *
+     * @param array<string, string> $headers
+     */
+    public static function binary(
+        string $content,
+        string $contentType,
+        string $filename,
+        int $statusCode = 200,
+        array $headers = []
+    ): self {
+        $safeFilename = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($filename)) ?: 'file';
+        $defaultHeaders = [
+            'Content-Type' => $contentType,
+            'Content-Length' => (string) strlen($content),
+            'Content-Disposition' => 'inline; filename="' . $safeFilename . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ];
+
+        return new self($statusCode, [], array_merge($defaultHeaders, $headers), $content);
     }
 
     /**
@@ -113,6 +139,11 @@ final class Response
         return $this->headers;
     }
 
+    public function getRawBody(): ?string
+    {
+        return $this->rawBody;
+    }
+
     public function toJson(): string
     {
         $json = json_encode($this->payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -133,6 +164,11 @@ final class Response
         }
 
         if ($this->statusCode === 204) {
+            return;
+        }
+
+        if ($this->rawBody !== null) {
+            echo $this->rawBody;
             return;
         }
 
