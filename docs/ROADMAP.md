@@ -70,11 +70,11 @@
 - [x] Add complaint management tests (`tests/Milestone8ComplaintManagementTest.php`, 38/38 assertions passing)
 
 ### Milestone 8: Technician Assignments
-- [ ] Implement `AssignmentModel` enforcing one current assignment record per complaint (`complaint_id` `UNIQUE`; insert on first assignment, update in place on reassignment)
-- [ ] Implement `AssignmentService` using DB transactions and locking/validation to enforce single current assignment per complaint and active-Technician checks
-- [ ] Implement Admin assign/reassign endpoint (`POST /api/v1/complaints/{id}/assign`) updating the current assignment record in place while preserving status history and completion reports
-- [ ] Implement Technician assigned-tasks listing (`GET /api/v1/technician/tasks`) and task-detail scope enforcement
-- [ ] Add assignment tests
+- [x] Implement `AssignmentModel` enforcing one current assignment record per complaint (`complaint_id` `UNIQUE`; insert on first assignment, update in place on reassignment)
+- [x] Implement `AssignmentService` using DB transactions and locking/validation to enforce single current assignment per complaint and active-Technician checks
+- [x] Implement Admin assign/reassign endpoint (`POST /api/v1/complaints/{id}/assign`) updating the current assignment record in place while preserving status history and completion reports
+- [x] Implement Technician assigned-tasks listing (`GET /api/v1/technician/tasks`) and task-detail scope enforcement
+- [x] Add assignment tests (`tests/Milestone9AssignmentTest.php`, 33/33 assertions passing)
 
 ### Milestone 9: Completion Reports
 - [ ] Implement `CompletionReportModel` (preserving multiple historical completion reports per complaint with `review_status` `PENDING`/`APPROVED`/`REWORK_REQUESTED`)
@@ -162,3 +162,7 @@
 | 46 | M8 | `4eda48d` | `feat: implement complaint management data access` | `ComplaintModel`, `ComplaintStatusHistoryModel`, `CompletionReportModel`, `NotificationModel`, `NotificationService` |
 | 47 | M8 | `4e399b1` | `feat: add complaint submission, tracking, and admin CRUD endpoints` | `ComplaintService`, `ComplaintController`, `/api/v1/complaints` routes |
 | 48 | M8 | `7160b38` | `test: add complaint management integration tests` | `tests/Milestone8ComplaintManagementTest.php` (38/38 assertions passing) |
+| 49 | M8 | `afe1e91` | `docs: document complaint management API` | `README.md` & `docs/ROADMAP.md` complaint API notes |
+| 50 | M9 | `2478b92` | `feat: implement technician assignment and reassignment` | `AssignmentModel`, `AssignmentService` (in-place single assignment + notifications) |
+| 51 | M9 | `f523fd7` | `feat: add technician assigned task endpoint` | `AssignmentController`, `/complaints/{id}/assign`, `/technician/tasks` |
+| 52 | M9 | `1e6e20c` | `test: add assignment and task isolation tests` | `tests/Milestone9AssignmentTest.php` (33/33 assertions passing) |

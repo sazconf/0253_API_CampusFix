@@ -205,6 +205,9 @@ C:\xampp\php\php.exe tests/Milestone7CategoriesTest.php
 
 # Milestone 8 complaint submission, photo upload, combined AND filters, and Admin CRUD tests (38 assertions)
 C:\xampp\php\php.exe tests/Milestone8ComplaintManagementTest.php
+
+# Milestone 9 technician assignment, reassignment, and task isolation tests (33 assertions)
+C:\xampp\php\php.exe tests/Milestone9AssignmentTest.php
 ```
 > When MySQL is running, `Milestone3DatabaseTest.php`, `Milestone5AuthenticationTest.php`, `Milestone6UserManagementTest.php`, and `Milestone7CategoriesTest.php` execute live database checks inside temporary databases (`campusfix_test_m3`, `campusfix_test_m5`, `campusfix_test_m6`, `campusfix_test_m7`) that are dropped automatically on completion without leaving test data in `campusfix_db`. When MySQL is stopped, isolated unit tests in M3 still run while live DB tests report skipped.
 
@@ -383,6 +386,13 @@ Response (`201 Created`):
 | `GET` | `/api/v1/complaints/{id}` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Returns complaint details, category, assignment info, and completion reports (own only for `REPORTER`, currently assigned only for `TECHNICIAN`, all for `ADMIN`). Never leaks server `photo_path`. |
 | `PATCH` | `/api/v1/complaints/{id}` | `ADMIN` | Updates permitted fields (`category_id`, `title`, `description`, `location`) without altering status history. |
 | `DELETE` | `/api/v1/complaints/{id}` | `ADMIN` | Hard-deletes complaint inside transaction (cascading dependent records) and removes unreferenced uploaded images from private storage. |
+
+---
+
+## Technician Assignment & Tasks
+
+- **`POST /api/v1/complaints/{id}/assign` (`ADMIN`):** Assigns or reassigns an active, non-deleted `TECHNICIAN` inside a database transaction (`FOR UPDATE`). Enforces `ASSIGNMENTS.complaint_id` uniqueness by inserting on first assignment and updating the same row in place on reassignment, transitioning `UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` (logging status history and notifying the associated Reporter if non-null), notifying the newly assigned Technician, and notifying the previously assigned Technician when reassigned. Rejects terminal (`COMPLETED`/`CLOSED`) complaints (`409`) and ineligible users (`422`).
+- **`GET /api/v1/technician/tasks` (`TECHNICIAN`):** Lists paginated active `ASSIGNED_IN_PROGRESS` tasks assigned strictly to the authenticated Technician (including category and complaint metadata), excluding reassigned, `COMPLETED`, and `CLOSED` complaints.
 
 ---
 
