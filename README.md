@@ -211,8 +211,11 @@ C:\xampp\php\php.exe tests/Milestone9AssignmentTest.php
 
 # Milestone 10 completion reports, rework, status workflow, history, and private image serving tests (52 assertions)
 C:\xampp\php\php.exe tests/Milestone10CompletionWorkflowTest.php
+
+# Milestone 11 notifications, triggers, ownership isolation, and role-specific dashboards tests (32 assertions)
+C:\xampp\php\php.exe tests/Milestone11NotificationsDashboardTest.php
 ```
-> When MySQL is running, live test suites (`Milestone3`, `Milestone5`–`Milestone10`) run in isolated temporary databases (`campusfix_test_m*`) and temporary upload directories that are deleted automatically on completion. When MySQL is stopped, isolated unit tests in M3 still run while live DB checks report skipped.
+> When MySQL is running, live test suites (`Milestone3`, `Milestone5`–`Milestone11`) run in isolated temporary databases (`campusfix_test_m*`) and temporary upload directories that are deleted automatically on completion. When MySQL is stopped, isolated unit tests in M3 still run while live DB checks report skipped.
 
 ---
 
@@ -410,6 +413,21 @@ Response (`201 Created`):
 | `GET` | `/api/v1/complaints/{id}/history` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Returns chronological immutable status history for authorized callers. |
 | `GET` | `/api/v1/complaints/{id}/photo` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Streams stored private complaint photo via `Response::binary()` (`X-Content-Type-Options: nosniff`, traversal-safe, role/ownership scoped). |
 | `GET` | `/api/v1/completion-reports/{id}/photo` | `REPORTER`, `ADMIN`, `TECHNICIAN` | Streams stored private completion report photo via `Response::binary()` under complaint authorization. |
+
+---
+
+## Notifications & Role-Specific Dashboards
+
+### 1. Notifications
+- **`GET /api/v1/notifications`** (All authenticated roles): Returns paginated notifications scoped to the authenticated user (`ORDER BY created_at DESC, id DESC`), with `meta.pagination` and `meta.unread_count`. No push notifications or background polling in v1.0.
+- **`PATCH /api/v1/notifications/{id}/read`** (All authenticated roles): Idempotently marks an owned notification read (`is_read = true`, `read_at` UTC preserved on repeated calls). Returns `404` for missing or non-owned notifications without disclosing existence.
+- **Automated Event Triggers:** New complaint → all active Admins; Assignment/Reassignment → newly assigned Technician + previously assigned Technician on reassignment; Completion report → all active Admins; Rework request → currently assigned Technician; Status changes → associated Reporter (skipped when `reporter_id` is `NULL`).
+
+### 2. Role-Specific Dashboards
+- **`GET /api/v1/dashboard`** (All authenticated roles): Uses aggregate SQL queries (`COUNT`, `SUM(CASE WHEN ...)`) strictly scoped to the authenticated user's canonical role:
+  - **`REPORTER`:** Own complaint counts (`total`, `under_review`, `assigned_in_progress`, `completed`, `closed`) + `recent_complaints` (up to 5).
+  - **`ADMIN`:** System-wide complaint counts by status, eligible user counts (`total_eligible_users`, `reporters`, `technicians`, `active_users` excluding `ADMIN` and soft-deleted accounts), + `recent_complaints` (up to 5).
+  - **`TECHNICIAN`:** Assigned task counts (`active_assigned_tasks`, `completed_tasks`, `closed_tasks`), completion report counts (`total_reports_submitted`, `pending_reports`, `approved_reports`, `rework_requested`), + `recent_tasks` (up to 5 active `ASSIGNED_IN_PROGRESS` tasks).
 
 ---
 

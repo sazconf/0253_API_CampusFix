@@ -92,16 +92,16 @@
 - [x] Add status transition and business rule tests (`tests/Milestone10CompletionWorkflowTest.php`)
 
 ### Milestone 11: Notifications
-- [ ] Implement `NotificationModel` and `NotificationService` (supporting nullable `read_at` and per-recipient records)
-- [ ] Hook notification triggers: new complaint → all active Admins, assignment/reassignment → newly assigned Technician + previously assigned Technician (unassigned, no duplicates), completion report → all active Admins, rework request → currently assigned Technician, status change → associated Reporter (skipped when `reporter_id` is `NULL`)
-- [ ] Implement user notifications listing (`GET /api/v1/notifications`) and mark-as-read (`PATCH /api/v1/notifications/{id}/read`) endpoints (scoped to authenticated user; no push or polling)
-- [ ] Add notification tests
+- [x] Implement `NotificationModel` and `NotificationService` (supporting nullable `read_at` and per-recipient records)
+- [x] Hook notification triggers: new complaint → all active Admins, assignment/reassignment → newly assigned Technician + previously assigned Technician (unassigned, no duplicates), completion report → all active Admins, rework request → currently assigned Technician, status change → associated Reporter (skipped when `reporter_id` is `NULL`)
+- [x] Implement user notifications listing (`GET /api/v1/notifications`) and mark-as-read (`PATCH /api/v1/notifications/{id}/read`) endpoints (`NotificationController`, scoped to authenticated user; no push or polling)
+- [x] Add notification tests (`tests/Milestone11NotificationsDashboardTest.php`)
 
 ### Milestone 12: Dashboard Endpoints
-- [ ] Implement database-backed Reporter dashboard summary endpoint
-- [ ] Implement database-backed Admin dashboard summary endpoint
-- [ ] Implement database-backed Technician dashboard summary endpoint
-- [ ] Add dashboard aggregation tests
+- [x] Implement database-backed Reporter dashboard summary endpoint (`GET /api/v1/dashboard`, `DashboardModel`, `DashboardService`, `DashboardController`)
+- [x] Implement database-backed Admin dashboard summary endpoint (`GET /api/v1/dashboard`)
+- [x] Implement database-backed Technician dashboard summary endpoint (`GET /api/v1/dashboard`)
+- [x] Add dashboard aggregation tests (`tests/Milestone11NotificationsDashboardTest.php`, 32/32 assertions passing)
 
 ### Milestone 13: Validation, Security, Integration Testing & Final Documentation
 - [ ] Audit input validation, SQL injection protection (prepared statements), upload security, and authorization boundaries
@@ -170,3 +170,7 @@
 | 54 | M10 | `c06feff` | `feat: add authenticated private image serving` | `Response::binary()` raw streaming helper |
 | 55 | M10 | `5c7f7d4` | `feat: implement completion report, review, rework, and status workflow` | `CompletionWorkflowService`, `CompletionWorkflowController`, 7 M10 routes |
 | 56 | M10 | `c4de5fa` | `test: add completion workflow integration tests` | `tests/Milestone10CompletionWorkflowTest.php` (52/52 assertions passing) |
+| 57 | M10 | `31e24dd` | `docs: document completion and status workflow` | `README.md` & `docs/ROADMAP.md` workflow notes |
+| 58 | M11 | `2f91ce1` | `feat: implement database-backed notifications` | `NotificationController`, `GET /notifications`, `PATCH /notifications/{id}/read` |
+| 59 | M11 | `26848ac` | `feat: add role-specific dashboard summaries` | `DashboardModel`, `DashboardService`, `DashboardController`, `GET /dashboard` |
+| 60 | M11 | `5926987` | `test: add notification and dashboard tests` | `tests/Milestone11NotificationsDashboardTest.php` (32/32 assertions passing) |
