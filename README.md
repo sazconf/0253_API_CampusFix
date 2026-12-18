@@ -440,6 +440,44 @@ Response (`201 Created`):
 
 ---
 
+## Weekly Development Progress
+
+Development began on **December 1, 2026** and progressed across **3 seven-day weeks** (**65 commits** through **December 18, 2026**):
+
+### Week 1 (Dec 1 – Dec 7, 2026 — 17 commits)
+- **Milestones 1 & 2 — Repository Setup & PHP Foundation (Dec 1):**
+  - Initialized repository structure, `.gitignore`, `.env.example`, modular placeholder directories, initial XAMPP documentation, and `docs/ROADMAP.md`; committed pre-existing PlantUML diagrams and ERD.
+  - Configured Composer PSR-4 autoloading (`App\`) with `vlucas/phpdotenv`, environment/config loader (`Env`, `Config`, `config/app.php`), centralized `Request`, `Response`, `HttpException`, `Logger`, and `ErrorHandler`, Apache `public/.htaccess` rewrite rules, front controller (`public/index.php`), and `GET /api/v1/health`, verified by `tests/Milestone2FoundationTest.php` (33 assertions).
+- **SRS & System Design Alignment (Dec 3–5):**
+  - Populated completion report and notification sequence diagrams (`3_`, `7_`) and added sequence diagrams `8_` through `12_` for full use-case coverage.
+  - Consolidated requirements into `docs/CAMPUSFIX_SRS_BASELINE.md` (predefined categories, `OI-01`–`OI-08`, `INC-01` external Admin provisioning), finalized the 8-table ERD with constraints and complaint creator XOR rule, and reconciled the Class Diagram with SRS v2.0.
+
+### Week 2 (Dec 8 – Dec 14, 2026 — 24 commits)
+- **Milestone 3 — Database Schema, Connection & Seeders (Dec 8):**
+  - Implemented reusable MySQL PDO connection manager and transaction helper (`src/Utils/Database.php`), 10 deterministic migrations (`001`–`010`) covering all 8 SRS tables plus MariaDB creator XOR triggers (`009`–`010`), `MigrationRunner` + CLI (`database/migrate.php`), idempotent 6-category seeder (`CategorySeeder`), out-of-band Admin CLI seeder (`AdminSeeder`), and `tests/Milestone3DatabaseTest.php` (122 assertions).
+- **Milestone 4 — Modular Routing, Middleware & Validation (Dec 11):**
+  - Built lightweight `Router` (`routes/api.php`), `MiddlewarePipeline` + `CorsMiddleware`, reusable `Validator` / `AbstractValidator`, integrated `Application` dispatch, and `tests/Milestone4RoutingValidationTest.php` (50 assertions).
+- **Milestone 5 — Authentication & Authorization (Dec 13):**
+  - Installed `firebase/php-jwt` (`JwtService`), implemented `UserModel`, `AuthTokenModel`, `AuthService`, and `AuthController` (`/api/v1/auth/register`, `/login`, `/refresh`, `/logout`) with 15-minute JWT access tokens, 7-day hashed refresh tokens, `FOR UPDATE` refresh rotation, and single-session logout.
+  - Added `AuthMiddleware` and `RoleMiddleware` enforcing canonical DB roles and active status, plus `tests/Milestone5AuthenticationTest.php` (71 assertions).
+- **Milestone 6 — Admin User Management (Dec 14):**
+  - Implemented Admin-only `/api/v1/users` management (`UserModel`, `UserService`, `UserController`) supporting paginated search/filter, `REPORTER`/`TECHNICIAN` creation, profile edits & role switching, account disable/reactivate with atomic token revocation, soft deletion with permanent email reservation, and `tests/Milestone6UserManagementTest.php` (90 assertions).
+
+### Week 3 (Dec 15 – Dec 18, 2026 — 24 commits)
+- **Milestones 7 & 8 — Categories & Core Complaint Management (Dec 15):**
+  - Added read-only authenticated `GET /api/v1/categories` (`CategoryModel`, `CategoryController`) and `tests/Milestone7CategoriesTest.php` (20 assertions).
+  - Built private upload validation/storage (`ImageStorage`), complaint models (`ComplaintModel`, `ComplaintStatusHistoryModel`, `CompletionReportModel`, `NotificationModel`), `ComplaintService`, and `/api/v1/complaints` endpoints (Reporter submission/tracking, Admin null-reporter creation, Edit, cascading hard-delete with photo cleanup, combined `AND` filtering) verified by `tests/Milestone8ComplaintManagementTest.php` (38 assertions).
+- **Milestones 9, 10 & 11/12 Core — Assignments, Completion Workflow, Notifications & Dashboards (Dec 16):**
+  - Implemented single-record Technician assignment/reassignment (`POST /api/v1/complaints/{id}/assign`) and isolated active task listing (`GET /api/v1/technician/tasks`) with `tests/Milestone9AssignmentTest.php` (33 assertions).
+  - Added authenticated binary image streaming (`Response::binary()`), Technician completion report upload, Admin rework request, `COMPLETED`/`CLOSED` status transitions, immutable status history (`CompletionWorkflowService`, `CompletionWorkflowController`), and `tests/Milestone10CompletionWorkflowTest.php` (52 assertions).
+  - Implemented database-backed notification endpoints (`GET /api/v1/notifications`, `PATCH /api/v1/notifications/{id}/read`) and role-scoped dashboards (`GET /api/v1/dashboard`).
+- **Milestones 11/12 Verification & Milestone 13 — Final Security Audit & Apache E2E (Dec 18):**
+  - Verified notifications and dashboards with `tests/Milestone11NotificationsDashboardTest.php` (32 assertions).
+  - Applied final security and SRS hardening (`ErrorHandler` debug path concealment, default `X-Content-Type-Options`/`X-Frame-Options` headers, `.htaccess` dotfile blocking, per-algorithm JWT key minimums, and FR-022 Technician keyword search), verified via `tests/Milestone13SecurityAuditTest.php` (31 assertions) and real Apache 2.4.71 HTTP smoke tests in `tests/Milestone13ApacheHttpSmokeTest.php` (56 assertions; 628 total M2–M13 assertions passing).
+  - Published [Final SRS Compliance & Security Audit](docs/CampusFix_Final_Compliance_Audit.md) and finalized XAMPP/Apache setup instructions.
+
+---
+
 ## Design Documentation & Roadmap
 
 - [SRS Baseline Specification](docs/CAMPUSFIX_SRS_BASELINE.md)
