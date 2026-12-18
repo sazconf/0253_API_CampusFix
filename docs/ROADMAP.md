@@ -104,9 +104,9 @@
 - [x] Add dashboard aggregation tests (`tests/Milestone11NotificationsDashboardTest.php`, 32/32 assertions passing)
 
 ### Milestone 13: Validation, Security, Integration Testing & Final Documentation
-- [ ] Audit input validation, SQL injection protection (prepared statements), upload security, and authorization boundaries
-- [ ] Run end-to-end API integration test suite across all roles and workflows
-- [ ] Document complete API endpoints, request/response contracts, and error codes
+- [x] Audit input validation, SQL injection protection (prepared statements), upload security, headers/error concealment, JWT key lengths, FR-022 task search, and authorization boundaries (`tests/Milestone13SecurityAuditTest.php`, 31/31 assertions passing)
+- [x] Run end-to-end API integration test suite across all roles and workflows, including real Apache HTTP smoke testing (`tests/Milestone13ApacheHttpSmokeTest.php`, 56/56 passing; 628/628 total M2–M13 assertions passing; clean DB + 66-file `php -l` verified)
+- [x] Document complete API endpoints, Apache/XAMPP setup, and final SRS compliance audit ([CampusFix_Final_Compliance_Audit.md](CampusFix_Final_Compliance_Audit.md) & `README.md`)
 
 ---
 
@@ -174,3 +174,7 @@
 | 58 | M11 | `2f91ce1` | `feat: implement database-backed notifications` | `NotificationController`, `GET /notifications`, `PATCH /notifications/{id}/read` |
 | 59 | M11 | `26848ac` | `feat: add role-specific dashboard summaries` | `DashboardModel`, `DashboardService`, `DashboardController`, `GET /dashboard` |
 | 60 | M11 | `5926987` | `test: add notification and dashboard tests` | `tests/Milestone11NotificationsDashboardTest.php` (32/32 assertions passing) |
+| 61 | M11 | `839e137` | `docs: document notifications and dashboards` | `README.md` & `docs/ROADMAP.md` notifications and dashboard notes |
+| 62 | M13 | `da65d15` | `fix: address final security audit findings` | Debug path concealment, `X-Content-Type-Options`/`X-Frame-Options`, dotfile block, JWT key policy, FR-022 task search |
+| 63 | M13 | `84ecf25` | `test: add final Apache HTTP smoke tests` | `tests/Milestone13SecurityAuditTest.php` (31/31) & `tests/Milestone13ApacheHttpSmokeTest.php` (56/56) |
+| 64 | M13 | `75c5fe4` | `docs: add final SRS compliance audit` | `docs/CampusFix_Final_Compliance_Audit.md` (`FR-001`–`FR-031`, `NFR-001`–`NFR-010`, Apache E2E, security fixes) |

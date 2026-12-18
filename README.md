@@ -96,9 +96,10 @@ Complaints are classified using six fixed categories seeded in `COMPLAINT_CATEGO
 > **v1.0 Deployment Scope:** CampusFix v1.0 is demonstrated locally using **XAMPP** (Apache HTTP Server, PHP REST API, MySQL, and private local filesystem storage) paired with the Android Jetpack Compose + SQLite client over the local area network (LAN). There is no cloud server, cloud database, cloud file storage, VPS deployment, or public production deployment in v1.0. For physical Android devices on the same LAN, configure the device/app base URL to the host machine's LAN IP (or local DNS/VirtualHost mapping) and ensure Windows Firewall allows inbound HTTP traffic to Apache.
 
 ### Prerequisites
-- [XAMPP](https://www.apachefriends.org/) with Apache, MySQL, and PHP (verified with XAMPP PHP 8.5.13 at `C:\xampp\php\php.exe`)
+- [XAMPP](https://www.apachefriends.org/) with Apache (`2.4.71+` with `mod_rewrite`), MySQL/MariaDB (`10.11+`), and PHP (`8.5.13+` at `C:\xampp\php\php.exe`)
+- Required PHP extensions (verify via `C:\xampp\php\php.exe -m`): `pdo_mysql`, `fileinfo`, `mbstring`, `openssl`, `curl`, `json`, `ctype`
 - [Git](https://git-scm.com/)
-- [Composer](https://getcomposer.org/) (used for PSR-4 autoloading and `vlucas/phpdotenv`)
+- [Composer](https://getcomposer.org/) (used for PSR-4 autoloading, `vlucas/phpdotenv`, and `firebase/php-jwt`)
 
 > **Note for Windows CLI users:** Invoke XAMPP's PHP binary directly via `C:\xampp\php\php.exe` (or add `C:\xampp\php` to your system `PATH`). If Composer is not installed globally, run `C:\xampp\php\php.exe composer.phar <command>`.
 
@@ -114,7 +115,7 @@ Copy `.env.example` to `.env` and fill in your local database and secret values:
 ```powershell
 Copy-Item .env.example .env
 ```
-Update `.env` with a strong random `AUTH_TOKEN_SECRET` and your local MySQL credentials (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). Never commit `.env` to Git.
+Update `.env` with strong random secrets (`AUTH_TOKEN_SECRET` / `JWT_SECRET`: at least 32 characters for `HS256`, 48 for `HS384`, or 64 for `HS512`) and your local MySQL credentials (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). Never commit `.env` to Git.
 
 ### 3. Create & Initialize the MySQL Database (Milestone 3)
 1. Start **Apache** and **MySQL** from the XAMPP Control Panel (verified with XAMPP MariaDB `10.11.19`).
@@ -182,13 +183,15 @@ All tables use **InnoDB** and `utf8mb4_unicode_ci`:
 4. The API base URL will be:
    - `http://campusfix-api.local/api/v1` (e.g., health check: `GET http://campusfix-api.local/api/v1/health`)
 
+> **Apache VirtualHost Troubleshooting:** Verify `C:\xampp\apache\conf\httpd.conf` uncomments `LoadModule rewrite_module modules/mod_rewrite.so` and `Include conf/extra/httpd-vhosts.conf`. Notice `DocumentRoot` points strictly to `public/`, keeping `.env`, `src/`, `config/`, and `storage/` outside the web root, while `public/.htaccess` enables `HTTP_AUTHORIZATION` passthrough, blocks dotfiles, and disables directory indexes (`Options -Indexes`).
+
 ### 5. Run Verification Tests
 Run the self-contained PHP verification suites using XAMPP PHP:
 ```powershell
 # Milestone 2 foundation & HTTP envelope tests (33 assertions)
 C:\xampp\php\php.exe tests/Milestone2FoundationTest.php
 
-# Milestone 3 PDO, migration, schema, constraint, and seeder tests (isolated + live MySQL)
+# Milestone 3 PDO, migration, schema, constraint, and seeder tests (isolated + live MySQL, 122 assertions)
 C:\xampp\php\php.exe tests/Milestone3DatabaseTest.php
 
 # Milestone 4 modular routing, middleware pipeline, CORS, and validation tests (50 assertions)
@@ -214,8 +217,14 @@ C:\xampp\php\php.exe tests/Milestone10CompletionWorkflowTest.php
 
 # Milestone 11 notifications, triggers, ownership isolation, and role-specific dashboards tests (32 assertions)
 C:\xampp\php\php.exe tests/Milestone11NotificationsDashboardTest.php
+
+# Milestone 13 security hardening, header, key-length, .htaccess & FR-022 search tests (31 assertions)
+C:\xampp\php\php.exe tests/Milestone13SecurityAuditTest.php
+
+# Milestone 13 live Apache HTTP E2E smoke test via cURL against http://campusfix-api.local/api/v1 (56 assertions; requires Apache + MySQL running)
+C:\xampp\php\php.exe tests/Milestone13ApacheHttpSmokeTest.php
 ```
-> When MySQL is running, live test suites (`Milestone3`, `Milestone5`–`Milestone11`) run in isolated temporary databases (`campusfix_test_m*`) and temporary upload directories that are deleted automatically on completion. When MySQL is stopped, isolated unit tests in M3 still run while live DB checks report skipped.
+> When MySQL is running, live test suites (`Milestone3`, `Milestone5`–`Milestone13`) run cleanly without leaving test data or uploaded files behind (628 assertions verified passing across M2–M13). When MySQL is stopped, isolated unit tests in M2, M3 (16 unit checks), and M4 still run.
 
 ---
 
@@ -398,7 +407,7 @@ Response (`201 Created`):
 ## Technician Assignment & Tasks
 
 - **`POST /api/v1/complaints/{id}/assign` (`ADMIN`):** Assigns or reassigns an active, non-deleted `TECHNICIAN` inside a database transaction (`FOR UPDATE`). Enforces `ASSIGNMENTS.complaint_id` uniqueness by inserting on first assignment and updating the same row in place on reassignment, transitioning `UNDER_REVIEW` → `ASSIGNED_IN_PROGRESS` (logging status history and notifying the associated Reporter if non-null), notifying the newly assigned Technician, and notifying the previously assigned Technician when reassigned. Rejects terminal (`COMPLETED`/`CLOSED`) complaints (`409`) and ineligible users (`422`).
-- **`GET /api/v1/technician/tasks` (`TECHNICIAN`):** Lists paginated active `ASSIGNED_IN_PROGRESS` tasks assigned strictly to the authenticated Technician (including category and complaint metadata), excluding reassigned, `COMPLETED`, and `CLOSED` complaints.
+- **`GET /api/v1/technician/tasks` (`TECHNICIAN`):** Lists paginated active `ASSIGNED_IN_PROGRESS` tasks assigned strictly to the authenticated Technician (including category and complaint metadata, plus optional `search`/`keyword` filtering without category filters), excluding reassigned, `COMPLETED`, and `CLOSED` complaints.
 
 ---
 
@@ -434,6 +443,7 @@ Response (`201 Created`):
 ## Design Documentation & Roadmap
 
 - [SRS Baseline Specification](docs/CAMPUSFIX_SRS_BASELINE.md)
+- [Final SRS Compliance & Security Audit](docs/CampusFix_Final_Compliance_Audit.md)
 - [Development Roadmap & Commit Log](docs/ROADMAP.md)
 - [Entity Relationship Diagram](docs/erd.md)
 - [System Architecture Diagram](docs/CampusFix_Architecture.puml)
