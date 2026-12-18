@@ -6,6 +6,9 @@ Options -Indexes
     # Preserve Authorization header for Bearer token authentication
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # Block access to hidden files and directories (e.g. .env, .git, .htaccess)
+    RewriteRule (^|/)\. - [F,L]
+
     # Forward all non-file and non-directory requests to the front controller
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d

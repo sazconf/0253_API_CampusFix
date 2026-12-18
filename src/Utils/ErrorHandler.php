@@ -78,8 +78,6 @@ final class ErrorHandler
             ? [
                 'exception' => $exception::class,
                 'detail' => $exception->getMessage(),
-                'file' => $exception->getFile(),
-                'line' => $exception->getLine(),
             ]
             : [];
 

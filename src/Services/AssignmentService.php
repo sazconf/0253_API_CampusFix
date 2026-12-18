@@ -150,8 +150,10 @@ final class AssignmentService
     {
         $page = $this->parsePositiveIntParam($query, 'page', 1, 1, 100000);
         $perPage = $this->parsePositiveIntParam($query, 'per_page', self::DEFAULT_PER_PAGE, 1, self::MAX_PER_PAGE);
+        $searchRaw = $query['search'] ?? $query['keyword'] ?? null;
+        $search = is_string($searchRaw) ? trim($searchRaw) : null;
 
-        $result = $this->assignments->listActiveTasksForTechnician($technicianId, $page, $perPage);
+        $result = $this->assignments->listActiveTasksForTechnician($technicianId, $page, $perPage, $search);
         $total = $result['total'];
 
         return [

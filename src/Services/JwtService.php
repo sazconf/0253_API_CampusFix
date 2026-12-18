@@ -20,7 +20,11 @@ final class JwtService
     public const DEFAULT_ACCESS_TTL_SECONDS = 900;
     private const SUPPORTED_ALGORITHMS = ['HS256', 'HS384', 'HS512'];
     private const CANONICAL_ROLES = ['REPORTER', 'ADMIN', 'TECHNICIAN'];
-    private const MIN_SECRET_LENGTH = 32;
+    private const MIN_SECRET_LENGTH_BY_ALG = [
+        'HS256' => 32,
+        'HS384' => 48,
+        'HS512' => 64,
+    ];
 
     private string $secret;
     private string $algorithm;
@@ -40,8 +44,11 @@ final class JwtService
             throw new InvalidArgumentException("Unsupported JWT signing algorithm: {$algorithm}");
         }
 
-        if (strlen($secret) < self::MIN_SECRET_LENGTH) {
-            throw new RuntimeException('JWT signing secret must be at least 32 characters long.');
+        $minSecretLength = self::MIN_SECRET_LENGTH_BY_ALG[$normalizedAlg];
+        if (strlen($secret) < $minSecretLength) {
+            throw new RuntimeException(
+                sprintf('JWT signing secret for %s must be at least %d characters long.', $normalizedAlg, $minSecretLength)
+            );
         }
 
         if ($accessTtlSeconds <= 0) {

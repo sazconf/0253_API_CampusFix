@@ -100,16 +100,35 @@ final class AssignmentModel
      *
      * @return array{items: array<int, array<string, mixed>>, total: int}
      */
-    public function listActiveTasksForTechnician(int $technicianId, int $page, int $perPage): array
+    public function listActiveTasksForTechnician(int $technicianId, int $page, int $perPage, ?string $search = null): array
     {
+        $conditions = [
+            'a.technician_id = :technician_id',
+            "c.status = 'ASSIGNED_IN_PROGRESS'",
+        ];
+        $strParams = [];
+
+        if ($search !== null && trim($search) !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $like = '%' . $escaped . '%';
+            $conditions[] = '(c.title LIKE :search_title OR c.description LIKE :search_desc OR c.location LIKE :search_loc)';
+            $strParams['search_title'] = $like;
+            $strParams['search_desc'] = $like;
+            $strParams['search_loc'] = $like;
+        }
+
+        $whereClause = 'WHERE ' . implode(' AND ', $conditions);
+
         $countStmt = $this->pdo->prepare(
             "SELECT COUNT(*)
              FROM assignments a
              INNER JOIN complaints c ON c.id = a.complaint_id
-             WHERE a.technician_id = :technician_id
-               AND c.status = 'ASSIGNED_IN_PROGRESS'"
+             {$whereClause}"
         );
         $countStmt->bindValue(':technician_id', $technicianId, PDO::PARAM_INT);
+        foreach ($strParams as $key => $value) {
+            $countStmt->bindValue(':' . $key, $value, PDO::PARAM_STR);
+        }
         $countStmt->execute();
         $total = (int) $countStmt->fetchColumn();
 
@@ -132,12 +151,14 @@ final class AssignmentModel
              LEFT JOIN users rep ON rep.id = c.reporter_id
              LEFT JOIN users adm ON adm.id = c.created_by_admin_id
              INNER JOIN users tech ON tech.id = a.technician_id
-             WHERE a.technician_id = :technician_id
-               AND c.status = 'ASSIGNED_IN_PROGRESS'
+             {$whereClause}
              ORDER BY a.assigned_at DESC, c.id DESC
              LIMIT :limit OFFSET :offset"
         );
         $listStmt->bindValue(':technician_id', $technicianId, PDO::PARAM_INT);
+        foreach ($strParams as $key => $value) {
+            $listStmt->bindValue(':' . $key, $value, PDO::PARAM_STR);
+        }
         $listStmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
         $listStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $listStmt->execute();

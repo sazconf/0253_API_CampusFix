@@ -30,7 +30,11 @@ final class Response
         $this->rawBody = $rawBody;
         $this->headers = $rawBody !== null
             ? $headers
-            : array_merge(['Content-Type' => 'application/json; charset=utf-8'], $headers);
+            : array_merge([
+                'Content-Type' => 'application/json; charset=utf-8',
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Frame-Options' => 'DENY',
+            ], $headers);
     }
 
     /**
@@ -51,6 +55,7 @@ final class Response
             'Content-Length' => (string) strlen($content),
             'Content-Disposition' => 'inline; filename="' . $safeFilename . '"',
             'X-Content-Type-Options' => 'nosniff',
+            'X-Frame-Options' => 'DENY',
             'Cache-Control' => 'private, no-store, max-age=0',
         ];
 
